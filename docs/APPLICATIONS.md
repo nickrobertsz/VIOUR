@@ -26,9 +26,13 @@ Commands of an adapter are run as they are. Read an adapter from somebody else b
 1. The reference comes from the untouched program and is protected by a checksum.
 2. Each run gets a fresh folder, so nothing can be prepared for the next one.
 3. The time comes from the parent process with a one-time signature. What the program prints about its time does not count.
-4. All known cases, the hidden ones and one drawn at random must be right.
-5. Then pairs of original and candidate run in random order. The gain must be larger than the uncertainty, and no case may become slower.
+4. All known cases, the hidden ones and two drawn at random must be right.
+5. Then pairs of original and candidate run in random order. The gain must be larger than the uncertainty in the known case and in the cases drawn at random, and no case may become more than 10 % slower. A program that stores the right answer of the known case therefore gets INCONCLUSIVE.
 
-Verdicts: ACCEPTED, REJECTED, INCONCLUSIVE, FAILED TO BUILD, FAILED TO EXECUTE, UNSUPPORTED. `tests/test_harness.py` tries 15 cheating, broken or useless candidates and a changed reference.
+Verdicts: ACCEPTED, REJECTED, INCONCLUSIVE, FAILED TO BUILD, FAILED TO EXECUTE, UNSUPPORTED. `tests/test_harness.py` tries 18 cheating, broken or useless candidates, one honest improvement, a changed reference and folders with links or pipes that lead outside.
+
+## Changes written by a language model
+
+With `--patches` a worker proposes edits of the files in `sources`. An edit that compiles to exactly the same program is sent back. Everything else is built in the sandbox, measured like any other candidate and judged in the same way.
 
 The original folder is never changed. An accepted version is a copy with its own launcher in `state/results/`.

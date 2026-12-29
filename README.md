@@ -11,7 +11,7 @@ cmake -S . -B build && cmake --build build
 ./viour.sh ui
 ```
 
-The page opens in the browser. It is only reachable from this computer.
+The page opens in the browser. It is only reachable from this computer, and only with the key in the address that the command prints. The key is new after each start.
 
 **Needed:** Linux, Python 3.10 or newer, CMake, a C++20 compiler, Vulkan headers, `bwrap` (bubblewrap).
 **Used when present:** a Vulkan 1.3 driver, `glslang` (otherwise the shader files in `native/spirv` are used), systemd user sessions (limits for memory and processes), `libzstd`, the NVIDIA driver for CUDA.
@@ -44,6 +44,9 @@ VIOUR can only optimise a program if it can tell a right result from a wrong one
 
 ## Documents
 
+- [How it measures, and what went wrong first](docs/MEASURING.md)
+- [Applications, adapters and the judge](docs/APPLICATIONS.md)
+- [Report of Campaign 01](docs/REPORT-C01.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Supervision and emergency stop](docs/SUPERVISION.md)
 - [Several agents and one shared context: measurements](docs/SHARED-CONTEXT-RESULTS.md)

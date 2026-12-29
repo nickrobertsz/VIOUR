@@ -46,16 +46,26 @@ inline void triad(Arrays& v, unsigned threads) {
 inline double read_sum(const Arrays& v, unsigned threads) {
     unsigned t = (threads == 0) ? 1u : threads;
     size_t n = v.b.size();
-    double total = 0.0;
-    if (n == 0) return total;
+    if (n == 0) return 0.0;
+    std::vector<std::thread> ths;
+    std::vector<double> results(t);
     for (unsigned i = 0; i < t; ++i) {
-        size_t start = (n * static_cast<size_t>(i)) / static_cast<size_t>(t);
-        size_t end = (n * static_cast<size_t>(i + 1)) / static_cast<size_t>(t);
-        double local = 0.0;
-        for (size_t j = start; j < end; ++j) {
-            local += v.b[j];
-        }
-        total += local;
+        ths.emplace_back([&, i] {
+            size_t start = (n * static_cast<size_t>(i)) / static_cast<size_t>(t);
+            size_t end = (n * static_cast<size_t>(i + 1)) / static_cast<size_t>(t);
+            double local = 0.0;
+            for (size_t j = start; j < end; ++j) {
+                local += v.b[j];
+            }
+            results[i] = local;
+        });
+    }
+    for (auto& th : ths) {
+        th.join();
+    }
+    double total = 0.0;
+    for (unsigned i = 0; i < t; ++i) {
+        total += results[i];
     }
     return total;
 }
@@ -68,13 +78,18 @@ inline void copy_block(Arrays& v, unsigned threads) {
     for (unsigned i = 0; i < t; ++i) {
         size_t start = (n * static_cast<size_t>(i)) / static_cast<size_t>(t);
         size_t end = (n * static_cast<size_t>(i + 1)) / static_cast<size_t>(t);
-        std::memcpy(&v.a[start], &v.b[start], (end - start) * sizeof(double));
+        ths.emplace_back([&, start, end] {
+            std::memcpy(&v.a[start], &v.b[start], (end - start) * sizeof(double));
+        });
+    }
+    for (auto& th : ths) {
+        th.join();
     }
 }
 
 inline double bandwidth_gb(size_t bytes, double ms) {
     if (ms <= 0.0) return 0.0;
-    return static_cast<double>(bytes) / (1e6 * ms);
+    return static_cast<double>(bytes) * 1000.0 / (1e9 * ms);
 }
 
 inline size_t triad_bytes(size_t n) {
@@ -82,3 +97,4 @@ inline size_t triad_bytes(size_t n) {
 }
 
 } // namespace viour
+

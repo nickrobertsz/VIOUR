@@ -2,8 +2,7 @@ import re
 
 def detect(text):
     norm = re.sub(r'\s+', ' ', text).lower()
-    m = re.search(r'spdx-license-identifier:\s*(\S+)', norm)
-    if m:
+    for m in re.finditer(r'spdx-license-identifier:\s*(\S+)', norm):
         x = m.group(1)
         for cand in ['MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'GPL-3.0', 'GPL-2.0', 'LGPL', 'MPL-2.0', 'Unlicense', 'Zlib', 'CC-BY-NC', 'CC-BY']:
             if x.startswith(cand.lower()):
@@ -45,4 +44,5 @@ def use(name):
     if name in ('GPL-3.0', 'GPL-2.0'):
         return 'separate program only'
     return 'ideas only'
+
 

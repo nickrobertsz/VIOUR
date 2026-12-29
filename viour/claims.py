@@ -1,6 +1,6 @@
 import re
 
-NUM = r'(?<![\w.,])(\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)'
+NUM = r'(?<![\w.])(\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)'
 CLAIM = re.compile(NUM + r'(?:(x)(?!\w)|(\s+times\s+faster)|(\s?%))', re.IGNORECASE)
 HEDGE = re.compile(r'\b(?:up to|may|can|could|potentially)\b', re.I)
 MEASURE = re.compile(r'\b(?:measured|benchmark|ms|fps|seconds|benchmarks)\b', re.I)
@@ -39,5 +39,3 @@ def suspicion(claim):
     if not claim['measured']:
         level = 'medium' if level == 'low' else 'high'
     return level
-
-

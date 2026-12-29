@@ -79,4 +79,15 @@ inline json run_rate(const json& q) {
     auto& pi = d.compute("rate_" + k, 2, {L}); Cmd c(d, d.main); c.begin(); c.run(pi, {&in, &out}, groups(n, L), &p, sizeof p); c.barrier(); c.stamp(); c.run(pi, {&in, &out}, groups(n, L), &p, sizeof p); c.barrier(); c.stamp(); c.end(); c.submit(); c.wait(); auto s = c.stamps(); double ms = c.ms(s[0], s[1]); std::vector<uint32_t> r(n); fetch(d, out, r.data(), n * 4ull); d.free(in); d.free(out); d.recycle();
     uint64_t h = sum_of(r.data(), n); double ops = double(n) * it * (k == "f32" || k == "f16" ? 8 : k == "i32" ? 3 : 0), bytes = k == "seq" || k == "rand" ? double(n) * it * 16 : 0; return {{"ms", ms}, {"gops", ops / ms / 1e6}, {"gb_s", bytes / ms / 1e6}, {"checksum", h}};
 }
+// The speed of a device right now: a small fixed job. Drivers lower the clock of a chip that rests between two samples and raise it again some time later;
+// samples taken at different clocks cannot be compared.
+struct Probe {
+    Dev& d; Buf in, out; uint32_t n = 1u << 16, it = 64; Cmd c; double last = 0;
+    explicit Probe(Dev& dev) : d(dev), in(dev.buf((1u << 16) * 16ull)), out(dev.buf((1u << 16) * 4ull)), c(dev, dev.main) { if (d.type != "discrete") n = 1u << 14; std::vector<uint32_t> v(n * 4ull, 7u); fill(d, in, v.data(), v.size() * 4); while (once() < 0.4 && it < 1u << 15) it *= 2; }
+    double once() { struct { uint32_t n, iters, mask, stride; } p{n, it, n - 1, 1u}; uint32_t L = std::min(64u, d.lim.maxComputeWorkGroupInvocations); auto& pi = d.compute("rate_i32", 2, {L}); c.begin(); c.stamp(); c.run(pi, {&in, &out}, groups(n, L), &p, sizeof p); c.barrier(); c.stamp(); c.end(); c.submit(); c.wait(); auto s = c.stamps(); return c.ms(s[0], s[1]); }
+    double speed() { double a = once(), b = once(); last = now_ms(); return 3.0 * n * it / std::min(a, b) / 1e6; }
+    // works until the speed stands still; longer when the device has rested
+    double steady() { double t = now_ms(), least = t - last > 250 ? 120 : 8, a = speed(), top = a; for (int same = 0; now_ms() - t < 600;) { double b = speed(); same = std::abs(b / a - 1) < 0.02 ? same + 1 : 0; a = b; top = std::max(top, b); if (same >= 3 && now_ms() - t > least) break; } return a; }
+};
+inline Probe& probe(Dev& d) { static std::map<std::string, std::unique_ptr<Probe>> m; auto& p = m[d.uuid]; if (!p) p = std::make_unique<Probe>(d); return *p; }
 }  // namespace viour

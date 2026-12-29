@@ -1,0 +1,12 @@
+- `fmt`: Replace the final return with `return s.replace(/(\.\d*?[1-9])0+(?=[KM]?$)|\.0+(?=[KM]?$)/, '$1');` to preserve integer zeros and trim decimals before suffixes.
+- `ticks`: Add `break` immediately after `step *= m` inside braces.
+- `ticks`: Start at `Math.ceil(lo / step - 1e-9) * step`, not `lo`.
+- `line`: Set `y0 = top`, `y1 = H - bottom`. Include `mark.y` in the bounds before padding and use the full padded range for every y coordinate.
+- Generate both tick arrays using `ticks()` and give x tick texts `class="tick"`.
+- Grid and reference lines need identical `y1` and `y2` attributes instead of `y`. Replace `fmt(my.y)` with `fmt(my)`.
+- Sort `[...s.points]` to avoid mutation. Start paths with `M` for the first point and `L` thereafter, never `ML`.
+- Circles and bars need nested `<title>` elements instead of `title` attributes.
+- `bars`: Filter missing/non-numeric scale inputs before `Math.max`, using 1 only when the maximum is zero or absent.
+- Draw rectangular bar paths using `d` commands instead of `x`, `y`, `width`, `height`. Center them vertically within each row.
+- Draw horizontal error lines only when both endpoints are numeric, including zero. Position value text beyond the larger of value and high.
+- Escape notes and units, avoid double-escaping names, and wrap empty-chart messages in SVG `<text>` elements.

@@ -1,5 +1,5 @@
 """The hardware characterisation: a list of phases that share a fixed amount of time.
-Every phase first makes one coarse pass, so that a short run still answers every question, and spends the rest of its share on repeating what is close. The order of paired runs is random. Finished phases are saved at once: an interrupted run goes on where it stopped."""
+Every phase first makes one coarse pass, so that a short run still answers every question, and spends the rest of its share on repeating what is close. The order of paired runs is random. A chip that changes its clock spoils a comparison: every graphics sample carries the speed of its devices before and after it, unsteady samples are repeated, and pairs taken at different speeds are thrown away. Finished phases are saved at once: an interrupted run goes on where it stopped."""
 import json, random, statistics, time
 from pathlib import Path
 from . import __version__, discover, events, machine, paths, sandbox
@@ -14,14 +14,18 @@ MODES = {'quick': 300, 'standard': 600, 'extended': 900}
 P = [0.0, 0.01, 0.05, 0.10, 0.25, 0.50, 0.90, 1.0]
 REAL = ['branch', 'select', 'mask', 'cpu_classify', 'gpu_classify', 'compact', 'persistent', 'wave', 'both']
 class Cancelled(RuntimeError): pass
+def moved(a, b, by=.05): return any(abs(a[k]/b[k]-1) > by for k in a if k in b)
 class Ctx:
     def __init__(s, bench, hw, total, seed=1, on=None, scratch=None):
-        s.b = bench; s.hw = hw; s.total = total; s.t0 = time.monotonic(); s.r = random.Random(seed); s.seed = seed; s.on = on or (lambda *a: None); s.n = 0; s.cancel = False; s.main = discover.main_gpu(hw); s.scratch = Path(scratch or paths.STATE); s.unsupported = {}; s.errors = []; s.end = s.t0+total
+        s.b = bench; s.hw = hw; s.total = total; s.t0 = time.monotonic(); s.r = random.Random(seed); s.seed = seed; s.on = on or (lambda *a: None); s.n = 0; s.cancel = False; s.main = discover.main_gpu(hw); s.scratch = Path(scratch or paths.STATE); s.unsupported = {}; s.errors = []; s.end = s.t0+total; s.clock = {}; s.unsteady = s.thrown = 0
     def left(s): return s.end-time.monotonic()
     def ask(s, op, **k):
         while sandbox.PAUSE.exists() and not s.cancel: time.sleep(.3)
         if s.cancel or sandbox.STOP.exists(): raise Cancelled()
-        a = s.b.ask(op, **k); s.n += 1
+        for i in range(4):
+            a = s.b.ask(op, **({'steady': True, **k} if 'device' in k else k)); s.n += 1; ck = a.get('clock') or {}; s.clock = {d: (v[0]+v[1])/2 for d, v in ck.items()}
+            if not any(abs(v[1]/v[0]-1) > .05 for v in ck.values()): break
+            s.unsteady += 1
         if not a.get('ok'):
             if 'unsupported' in a: s.unsupported[op+':'+str(k.get('kind') or k.get('strategy') or '')] = a['unsupported']
             else: s.errors.append({'op': op, 'request': k, 'error': a.get('error')})
@@ -29,26 +33,35 @@ class Ctx:
         return a
     def ms(s, op, key='ms', **k): a = s.ask(op, **k); return a[key] if a.get('ok') else None
 def spread(v): return {'median': median(v), 'mad': mad(v), 'n': len(v), 'min': min(v), 'max': max(v)} if v else None
+SMALL = .01       # differences below 1 % are not called a difference: that is what the same program shows against itself here
 def paired(c, base, cand, until, least=6, most=15):
     """Pairs in random order until the answer is clear at a fixed look, or the time is over. Returns verdict, ratio with interval, and samples."""
-    pairs = []
+    pairs = []; bad = 0
     while len(pairs) < most and (len(pairs) < least or time.monotonic() < until):
-        o = [base, cand]; f = c.r.random() < .5; o = o[::-1] if f else o; v = [c.ms(**q) for q in o]
+        o = [base, cand]; f = c.r.random() < .5; o = o[::-1] if f else o; v = []; ck = []
+        for q in o: v.append(c.ms(**q)); ck.append(c.clock)
         if None in v: return {'verdict': 'unsupported', 'n': len(pairs)}
+        if moved(*ck):
+            bad += 1; c.thrown += 1
+            if bad > 2*most: return {'verdict': 'inconclusive', 'n': len(pairs), 'why': 'the clock of the device does not stand still', 'thrown': bad}
+            continue
         pairs.append(tuple(v[::-1] if f else v))
-        if look(len(pairs)) and decide(pairs) != 'inconclusive': break
-    e, lo, hi = bootstrap_ratio(pairs); return {'verdict': decide(pairs), 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'n': len(pairs), 'base_ms': round(median([p[0] for p in pairs]), 4), 'cand_ms': round(median([p[1] for p in pairs]), 4)}
+        if look(len(pairs)) and decide(pairs, SMALL) != 'inconclusive': break
+    e, lo, hi = bootstrap_ratio(pairs); return {'verdict': decide(pairs, SMALL), 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'n': len(pairs), 'thrown': bad, 'base_ms': round(median([p[0] for p in pairs]), 4), 'cand_ms': round(median([p[1] for p in pairs]), 4)}
 def sampled(c, reqs, until, rounds=9, least=2):
     """Interleaved samples of several requests (dict name -> request)."""
-    out = {k: [] for k in reqs}; bad = set()
-    for i in range(rounds):
-        if i >= least and time.monotonic() > until: break
+    out = {k: [] for k in reqs}; bad = set(); usual = None; i = 0; extra = rounds
+    def same(ck): return not ck or not usual or not moved(ck, usual)
+    while i < rounds+extra:
+        if min((sum(same(ck) for _, ck in v) for k, v in out.items() if k not in bad), default=rounds) >= (least if time.monotonic() > until else rounds): break
         for k in c.r.sample(list(reqs), len(reqs)):
             if k in bad: continue
             v = c.ms(**reqs[k])
             if v is None: bad.add(k)
-            else: out[k].append(v)
-    return {k: v for k, v in out.items() if v and k not in bad}
+            else: out[k].append((v, c.clock))
+        i += 1; seen = [ck for v in out.values() for _, ck in v if ck]; usual = {d: statistics.median([ck[d] for ck in seen if d in ck]) for d in {d for ck in seen for d in ck}}      # the usual speed of each device in this series
+        if i >= least and time.monotonic() > until+20: break
+    c.thrown += sum(not same(ck) for v in out.values() for _, ck in v); r = {k: [x for x, ck in v if same(ck)] for k, v in out.items() if k not in bad}; return {k: v for k, v in r.items() if v}
 # ---- phases: f(c, until) -> dict
 def cpu(c, until):
     h = c.hw['cpu']; T = h['threads']; C = h['cores']; o = {'threads': T, 'cores': C}; ask = lambda kind, **k: c.ask('cpu', kind=kind, min_ms=25, **k)
@@ -68,6 +81,7 @@ def gpu(c, until):
     o = {}
     for g in discover.real_gpus(c.hw) or ([c.main] if c.main else []):
         d = g['uuid']; r = {'name': g['name']}; it = 256; n = 1 << 20
+        c.ask('rate', device=d, kind='i32', n=n, iters=it)
         while True:       # as much work as gives a stable time on this device
             a = c.ask('rate', device=d, kind='i32', n=n, iters=it)
             if not a.get('ok') or a['ms'] > 8 or it >= 1 << 16: break
@@ -242,5 +256,5 @@ def run(mode='quick', only=None, resume=True, on=None, seed=1, bench=None, secon
     if only:
         try: old = json.loads(file_of(hw).read_text())
         except (OSError, ValueError): pass
-    secs = {**(old['sections'] if old else {}), **{k: {**v, 'saved_at': time.time()} for k, v in done.items()}}; p = {'version': __version__, 'mode': mode if not only else (old or {}).get('mode', 'partial'), 'saved_at': time.time(), 'seconds': round(time.monotonic()-t0, 1), 'requested_seconds': total, 'fingerprint': discover.fingerprint(hw), 'hardware': hw, 'main_gpu': c.main and c.main['uuid'], 'sections': secs, 'unsupported': c.unsupported, 'conditions': q['watch'].summary(), 'contaminated': q['contaminated'], 'requests': c.n}
+    secs = {**(old['sections'] if old else {}), **{k: {**v, 'saved_at': time.time()} for k, v in done.items()}}; p = {'version': __version__, 'mode': mode if not only else (old or {}).get('mode', 'partial'), 'saved_at': time.time(), 'seconds': round(time.monotonic()-t0, 1), 'requested_seconds': total, 'fingerprint': discover.fingerprint(hw), 'hardware': hw, 'main_gpu': c.main and c.main['uuid'], 'sections': secs, 'unsupported': c.unsupported, 'conditions': q['watch'].summary(), 'contaminated': q['contaminated'], 'requests': c.n, 'clock': {'repeated_samples': c.unsteady, 'discarded_samples_or_pairs': c.thrown}}
     f = file_of(hw); f.parent.mkdir(exist_ok=True); f.write_text(json.dumps(p, indent=1)); (f.parent/f"{f.stem}-{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(json.dumps(p)); part.unlink(missing_ok=True); events.emit('benchmark.end', mode=mode, seconds=p['seconds'], contaminated=q['contaminated'], profile=f.name); return p

@@ -11,13 +11,14 @@ from .halving import halve
 from .pairs import decide, look
 from .stats import bootstrap_ratio, mad, median
 MODES = {'quick': 300, 'standard': 600, 'extended': 900}
+EFFORT = {'quick': 1, 'standard': 2, 'extended': 3}       # more time buys finer steps, more repetitions and more pairs before a decision, not other questions
 P = [0.0, 0.01, 0.05, 0.10, 0.25, 0.50, 0.90, 1.0]
 REAL = ['branch', 'select', 'mask', 'cpu_classify', 'gpu_classify', 'compact', 'persistent', 'wave', 'both']
 class Cancelled(RuntimeError): pass
 def moved(a, b, by=.05): return any(abs(a[k]/b[k]-1) > by for k in a if k in b)
 class Ctx:
     def __init__(s, bench, hw, total, seed=1, on=None, scratch=None):
-        s.b = bench; s.hw = hw; s.total = total; s.t0 = time.monotonic(); s.r = random.Random(seed); s.seed = seed; s.on = on or (lambda *a: None); s.n = 0; s.cancel = False; s.main = discover.main_gpu(hw); s.scratch = Path(scratch or paths.STATE); s.unsupported = {}; s.errors = []; s.end = s.t0+total; s.clock = {}; s.unsteady = s.thrown = 0; s.unstable = []
+        s.b = bench; s.hw = hw; s.total = total; s.t0 = time.monotonic(); s.r = random.Random(seed); s.seed = seed; s.on = on or (lambda *a: None); s.n = 0; s.cancel = False; s.main = discover.main_gpu(hw); s.scratch = Path(scratch or paths.STATE); s.unsupported = {}; s.errors = []; s.end = s.t0+total; s.clock = {}; s.unsteady = s.thrown = 0; s.unstable = []; s.effort = 1
     def left(s): return s.end-time.monotonic()
     def ask(s, op, **k):
         while sandbox.PAUSE.exists() and not s.cancel: time.sleep(.3)
@@ -38,7 +39,7 @@ def spread(v): return {'median': median(v), 'mad': mad(v), 'n': len(v), 'min': m
 SMALL = .01       # differences below 1 % are not called a difference: that is what the same program shows against itself here
 def paired(c, base, cand, until, least=6, most=15):
     """Pairs in random order until the answer is clear at a fixed look, or the time is over. Returns verdict, ratio with interval, and samples."""
-    pairs = []; bad = 0; raw = []; since = 0
+    least = max(least, (6, 10, 15)[c.effort-1]); most = max(most, least, 21 if c.effort > 1 else 0); pairs = []; bad = 0; raw = []; since = 0
     while len(pairs) < most and (len(pairs) < least or time.monotonic() < until):
         if pairs and len(pairs) % 3 == 0 and since != len(pairs) and 'device' in base: c.fresh(); since = len(pairs)
         o = [base, cand]; f = c.r.random() < .5; o = o[::-1] if f else o; v = []; ck = []
@@ -50,11 +51,11 @@ def paired(c, base, cand, until, least=6, most=15):
             if bad > 2*most: return {'verdict': 'inconclusive', 'n': len(pairs), 'why': 'the clock of the device does not stand still', 'thrown': bad, 'raw_ratio': round(statistics.median(raw), 3)}
             continue
         pairs.append(tuple(v[::-1] if f else v))
-        if look(len(pairs)) and decide(pairs, SMALL) != 'inconclusive': break
+        if len(pairs) >= least and look(len(pairs)) and decide(pairs, SMALL) != 'inconclusive': break
     e, lo, hi = bootstrap_ratio(pairs); return {'verdict': decide(pairs, SMALL), 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'n': len(pairs), 'thrown': bad, 'base_ms': round(median([p[0] for p in pairs]), 4), 'cand_ms': round(median([p[1] for p in pairs]), 4)}
 def sampled(c, reqs, until, rounds=9, least=2):
     """Interleaved samples of several requests (dict name -> request)."""
-    out = {k: [] for k in reqs}; bad = set(); usual = None; i = 0; extra = rounds
+    rounds *= c.effort; out = {k: [] for k in reqs}; bad = set(); usual = None; i = 0; extra = rounds
     def same(ck): return not ck or not usual or not moved(ck, usual)
     while i < rounds+extra:
         if min((sum(same(ck) for _, ck in v) for k, v in out.items() if k not in bad), default=rounds) >= (least if time.monotonic() > until else rounds): break
@@ -124,7 +125,7 @@ def branches(c, until):
     b = _if_base(c); o = {'tasks': b['n'], 'device': c.main['uuid'], 'lanes': {}}; t0 = time.monotonic(); share = until-t0
     ls = {str(l): dict(b, p=.1, strategy='persistent', lanes=l) for l in (1024, 4096, 16384, 65536) if l <= b['n']}; v = sampled(c, ls, t0+share*.1, 5); o['lanes'] = {k: round(median(x), 3) for k, x in v.items()}; lanes = int(min(o['lanes'], key=o['lanes'].get)) if o['lanes'] else 16384; b['lanes'] = lanes; o['best_lanes'] = lanes
     # experiment 1: known branches, over probability and clustering
-    grid = []; cells = [(p, k) for k in (1, 64) for p in P]; req = {(p, k): {s: dict(b, p=p, cluster=k, strategy=s) for s in REAL+['sorted']} for p, k in cells}; bl = {x: [] for x in cells}
+    grid = []; ps = P if c.effort == 1 else sorted(P+[.02, .15, .35, .75]+([.005, .035, .07, .2, .42, .6] if c.effort > 2 else [])); cells = [(p, k) for k in ((1, 64) if c.effort == 1 else (1, 8, 64, 512)) for p in ps]; req = {(p, k): {s: dict(b, p=p, cluster=k, strategy=s) for s in REAL+['sorted']} for p, k in cells}; bl = {x: [] for x in cells}
     for r in range(3):
         c.fresh(); order = c.r.sample(cells, len(cells))
         for j, x in enumerate(order):
@@ -139,12 +140,12 @@ def branches(c, until):
     def against(s):
         def f(p): r = paired(c, dict(b, p=p, strategy='branch'), dict(b, p=p, strategy=s), 0, 6, 6); return r['verdict'] if r['verdict'] in ('faster', 'slower') else 'inconclusive'
         return f
-    o['crossover'] = {s: crossover(against(s), 0.002, 0.5, 4, True) for s in ('gpu_classify', 'persistent', 'both') if time.monotonic() < t0+share*.7}
+    o['crossover'] = {s: crossover(against(s), 0.002, 0.5, 3+c.effort, True) for s in ('gpu_classify', 'persistent', 'both') if time.monotonic() < t0+share*.7}
     # experiment 2: unknown durations with a long tail; the ideal order knows them all
     q = {s: dict(b, duration='tail', costly=2048, strategy=s) for s in ('branch', 'persistent', 'wave', 'gpu_classify', 'both', 'ideal')}; v = replicated(c, q, t0+share*.78, 8, 3, 'long tail'); m = {s: round(median(x), 4) for s, x in v.items()}; o['unknown'] = {'ms': m, 'ideal_gain': round(m['branch']/m['ideal'], 3) if 'ideal' in m and 'branch' in m else None}
     # experiment 3: dependencies
     o['dependencies'] = []
-    for L in (8, 64, 512):
+    for L in ((8, 64, 512) if c.effort == 1 else (8, 32, 128, 512, 2048)):
         q = {s: dict(b, p=.1, chain=L, strategy=s) for s in ('chain_level', 'chain_follow')}; v = replicated(c, q, t0+share*.85, 4, 2, f'chain {L}'); m = {s: round(median(x), 4) for s, x in v.items()}; o['dependencies'].append({'chain': L, 'chains': b['n']//L, 'ms': m, 'follow_gain': round(m['chain_level']/m['chain_follow'], 3) if len(m) == 2 else None})
     o['both'] = both(c, b, until); return o
 def both(c, b, until):
@@ -190,7 +191,7 @@ def dual(c, until, deep=False):
             if not x.get('ok') or x['ms'] > 10: break
             it *= 2
         q = lambda s, **k: dict(op='dual', device=a, helper=b, n=n, iters=it, share=s, **k); r['iters'] = it; imp = paired(c, q(.03), q(.03, transfer='import'), 0, 6, 10); r['import_against_copy'] = imp; tr = 'import' if imp['verdict'] == 'faster' else 'copy'; r['transfer'] = tr; cut = t0+each*(i+.35 if deep else i+.5); s = 0; best = None
-        for s in (.03, .04, .06, .09, .12, .18, .25, .35):       # 0 % is the base of every pair
+        for s in (.03, .04, .06, .09, .12, .18, .25, .35) if c.effort == 1 else (.01, .02, .03, .04, .05, .06, .09, .12, .18, .25, .35):       # 0 % is the base of every pair
             if s > .12 and (not best or best[1] != s_prev): break       # further only while more still helped
             f = paired(c, q(0), q(s, free=True), 0, 6, 6); x = paired(c, q(0), q(s, transfer=tr), cut, 6, 10); d = c.ask(**q(s, transfer=tr)); r['work'].append({'share': s, 'free_result': f, 'real': x, 'detail': {k: round(d[k], 3) for k in ('main_ms', 'helper_ms', 'helper_in_ms', 'helper_out_ms', 'gather_ms', 'main_waited_ms', 'helper_done_ms') if k in d}}); s_prev = s
             if x['verdict'] == 'faster' and (not best or x['ratio'] < best[0]): best = (x['ratio'], s)
@@ -208,8 +209,8 @@ def dual(c, until, deep=False):
                 y = c.ask(**base, input='current')
                 if not y.get('ok') or y['helper_ms'] > .35*fm: break
                 base['helper_iters'] *= 2
-            period = round(max(16.0, fm*1.3), 1); base['period_ms'] = period; r['frame'] = {'main_ms': round(fm, 2), 'helper_ms': round(y.get('helper_ms', 0), 2), 'period_ms': period}; rows = []; offs = [-16, -12, -8, -4, 0, 2, 4, 8] if deep else [-8, 0, 4]; cost = 24*period/1e3; k = 0
-            while k < (6 if deep else 1) and (k == 0 or time.monotonic()+cost*len(offs) < end):
+            period = round(max(16.0, fm*1.3), 1); base['period_ms'] = period; r['frame'] = {'main_ms': round(fm, 2), 'helper_ms': round(y.get('helper_ms', 0), 2), 'period_ms': period}; rows = []; offs = [-16, -12, -8, -4, 0, 2, 4, 8] if deep or c.effort > 1 else [-8, 0, 4]; cost = 24*period/1e3; k = 0
+            while k < (6 if deep else 2*c.effort-1) and (k == 0 or time.monotonic()+cost*len(offs) < end):
                 for off in c.r.sample(offs+['none'], len(offs)+1):
                     kind = 'none' if off == 'none' else 'previous' if off < 0 else 'current'; x = c.ask(**base, use_helper=False) if off == 'none' else c.ask(**base, offset_ms=off, input=kind)
                     if x.get('ok') and x.get('legal'): f = x['frame_ms'][4:]; rows.append({'offset': off, 'input': kind, 'frame_ms': median(f), 'p95': sorted(f)[int(len(f)*.95)], 'missed': x['missed']/x['frames'], 'wait_ms': median(x['wait_ms']), 'clock_error_ms': x['clock_error_ms']})
@@ -229,7 +230,7 @@ def memory(c, until):
         if time.monotonic() > until: o['sets'].append({'set_mb': s, 'skipped': 'time'}); continue
         e = {'set_mb': s}
         for pat in ('random', 'local', 'loop'):      # any part at any time; a slowly moving neighbourhood; everything in turn (the worst case for "least recently used")
-            a = c.ask('vram', device=d, set_mb=s, touches=48, pattern=pat, **lim)
+            a = c.ask('vram', device=d, set_mb=s, touches=48*c.effort, pattern=pat, **lim)
             if not a.get('ok'): e['unsupported'] = a.get('unsupported') or a.get('error'); break
             v = {k: round(a[k], 3) for k in ('ms', 'median_ms', 'p95_ms', 'gb_s', 'upload_ms', 'hits', 'misses', 'evictions')}; e.update({**v, 'resident_mb': a['resident_mb']} if pat == 'random' else {pat: v})
         o['sets'].append(e)
@@ -237,7 +238,7 @@ def memory(c, until):
     if v: top = max(x['gb_s'] for x in v); fit = [x['set_mb'] for x in v if x['gb_s'] > .8*top]; o['comfortable_mb'] = max(fit); cl = [x['set_mb'] for x in v if x['gb_s'] < .5*top]; o['cliff_mb'] = min(cl) if cl else None
     big = next((x['set_mb'] for x in v if x['evictions']), None)
     if big and time.monotonic() < until:
-        o['prefetch'] = {str(p): paired(c, dict(op='vram', device=d, set_mb=big, touches=32, pattern='loop', prefetch=0, **lim), dict(op='vram', device=d, set_mb=big, touches=32, pattern='loop', prefetch=p, **lim), until, 6, 6) for p in (1, 2) if time.monotonic() < until}
+        o['prefetch'] = {str(p): paired(c, dict(op='vram', device=d, set_mb=big, touches=32, pattern='loop', prefetch=0, **lim), dict(op='vram', device=d, set_mb=big, touches=32, pattern='loop', prefetch=p, **lim), until, 6, 6) for p in ((1, 2) if c.effort == 1 else (1, 2, 4)) if time.monotonic() < until}
     return o
 def storage(c, until):
     f = str(c.scratch/'scratch.bin'); s = c.hw['storage']; o = {'disk': s.get('disk'), 'filesystem': s.get('filesystem')}; mb = 1024
@@ -250,7 +251,7 @@ def storage(c, until):
 def scene(c, until):
     """Do the winners of the single tests survive together?"""
     if not c.main: return {'unsupported': 'no graphics device'}
-    b = dict(op='scene', device=c.main['uuid'], frames=120); base = dict(b, strategy='branch'); out = {}; V = {'classify': dict(strategy='gpu_classify'), 'persistent': dict(strategy='persistent'), 'prefetch': dict(prefetch=8), 'async': dict(**{'async': True}), 'all': dict(strategy='persistent', prefetch=8, **{'async': True})}; t = time.monotonic(); share = (until-t)/len(V)
+    b = dict(op='scene', device=c.main['uuid'], frames=60+60*c.effort); base = dict(b, strategy='branch'); out = {}; V = {'classify': dict(strategy='gpu_classify'), 'persistent': dict(strategy='persistent'), 'prefetch': dict(prefetch=8), 'async': dict(**{'async': True}), 'all': dict(strategy='persistent', prefetch=8, **{'async': True})}; t = time.monotonic(); share = (until-t)/len(V)
     for i, (k, v) in enumerate(V.items()):
         if i and time.monotonic() > until: break
         out[k] = paired(c, base, dict(b, **{'strategy': 'branch', **v}), t+share*(i+1), 6, 10)
@@ -267,7 +268,7 @@ def run(mode='quick', only=None, resume=True, on=None, seed=1, bench=None, secon
     """Runs the benchmark within its time and saves the profile. `on(dict)` hears about the progress."""
     total = seconds or MODES[mode]; b = bench or Bench(); on = on or (lambda e: None); part = paths.STATE/f'characterize.{mode}.partial.json'
     with machine.quiet() as q:
-        t0 = time.monotonic(); hw = discover.everything(b, paths.STATE); c = Ctx(b, hw, total, seed)
+        t0 = time.monotonic(); hw = discover.everything(b, paths.STATE); c = Ctx(b, hw, total, seed); c.effort = EFFORT[mode]
         if ctx_box is not None: ctx_box.append(c)
         done = {}
         if resume and part.exists():

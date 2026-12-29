@@ -1,7 +1,7 @@
 import pathlib
 
 
-def temperatures(root=''):
+def temperatures(root='/'):
 
     root = pathlib.Path(root)
     out = {}
@@ -37,7 +37,7 @@ def cpu_temperature(temps):
     return best
 
 
-def cpu_mhz(root=''):
+def cpu_mhz(root='/'):
 
     root = pathlib.Path(root)
     out = []
@@ -53,7 +53,7 @@ def cpu_mhz(root=''):
     return out
 
 
-def energy_uj(root=''):
+def energy_uj(root='/'):
 
     root = pathlib.Path(root)
     out = {}
@@ -73,9 +73,7 @@ def power_w(e0, e1, seconds):
 
     out = {}
     for name in e0:
-        if name in e1 and e1[name] > e0[name]:
+        if name in e1 and e1[name] >= e0[name]:
             out[name] = (e1[name] - e0[name]) / 1e6 / seconds
     return out
-
-
 

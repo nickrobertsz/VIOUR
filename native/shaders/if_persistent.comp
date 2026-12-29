@@ -1,0 +1,17 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "if_common.glsl"
+// H, J: persistent workers. A lane that has finished its task takes the next one in the middle of the loop (dynamic replenishment); it never knows the duration beforehand.
+void main() {
+    uint i = 0u, x = 0u, left = 0u, at = 0u, end = 0u; bool have = false;
+    for (;;) {
+        if (left == 0u) {
+            if (have) OUT[i] = x;
+            if (at == end) { at = atomicAdd(CTL[5], p.batch); if (at >= p.n) break; end = min(at + p.batch, p.n); }
+            i = p.indexed != 0u ? INDEX[at] : at; at++; x = X[i]; left = ITERS[i]; have = true;
+            if (left == 0u) continue;
+        }
+        // a few steps between two looks, so that the test costs little
+        [[unroll]] for (uint k = 0u; k < 4u; k++) if (left != 0u) { x = step1(x); left--; }
+    }
+}

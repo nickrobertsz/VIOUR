@@ -1,0 +1,15 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "if_common.glsl"
+// Dependencies by following: a lane that finishes a task goes on with the task that it has just made ready; a finished chain is replaced by a new one. p.n: chains, p.bound: length.
+void main() {
+    uint c = 0u, l = 0u, i = 0u, x = 0u, left = 0u; bool have = false;
+    for (;;) {
+        if (left == 0u) {
+            if (have) { INDEX[i] = x; l++; }
+            if (!have || l == p.bound) { c = atomicAdd(CTL[5], 1u); if (c >= p.n) break; l = 0u; x = 0u; have = true; }
+            i = l * p.n + c; x = X[i] ^ x; left = ITERS[i]; if (left == 0u) continue;
+        }
+        [[unroll]] for (uint k = 0u; k < 4u; k++) if (left != 0u) { x = step1(x); left--; }
+    }
+}

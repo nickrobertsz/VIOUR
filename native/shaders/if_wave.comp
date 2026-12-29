@@ -1,0 +1,12 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "if_common.glsl"
+// I: bounded wavefront. Every pass does at most `bound` steps for each task; the unfinished ones go to the next, dense queue.
+// The queues are INDEX and QUEUE in turn (p.odd); the value and the steps already done travel in the task's own places of X and TABLE-free memory.
+layout(binding = 8, scalar) buffer B8 { uint DONE[]; };
+void main() {
+    uint k = gl_GlobalInvocationID.x; uint from = p.odd != 0u ? CTL[11] : CTL[3]; if (k >= from) return; uint i = p.odd != 0u ? QUEUE[k] : INDEX[k];
+    uint x = X[i], d = DONE[i], it = ITERS[i]; uint m = min(it - d, p.bound); for (uint j = 0u; j < m; j++) x = step1(x); d += m;
+    if (d == it) { OUT[i] = x; return; } X[i] = x; DONE[i] = d;
+    if (p.odd != 0u) { uint q = atomicAdd(CTL[3], 1u); INDEX[q] = i; if (q % gl_WorkGroupSize.x == 0u) atomicAdd(CTL[0], 1u); } else { uint q = atomicAdd(CTL[11], 1u); QUEUE[q] = i; if (q % gl_WorkGroupSize.x == 0u) atomicAdd(CTL[8], 1u); }
+}

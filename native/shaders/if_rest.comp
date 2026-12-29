@@ -1,0 +1,5 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "if_common.glsl"
+// G, second pass: the collected tasks, densely packed.
+void main() { uint k = gl_GlobalInvocationID.x; if (k >= CTL[3]) return; uint i = INDEX[k]; OUT[i] = work(X[i], ITERS[i]); }

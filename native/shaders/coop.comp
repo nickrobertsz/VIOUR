@@ -1,0 +1,15 @@
+#version 460
+#extension GL_KHR_cooperative_matrix : require
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#extension GL_KHR_memory_scope_semantics : require
+#extension GL_EXT_scalar_block_layout : require
+// Matrix products on the tensor units. M x K times K x N, the sizes come from the driver.
+layout(local_size_x_id = 0) in;
+layout(constant_id = 1) const uint M = 16; layout(constant_id = 2) const uint N = 16; layout(constant_id = 3) const uint K = 16;
+layout(binding = 0, scalar) buffer A { float16_t a[]; }; layout(binding = 1, scalar) buffer R { float16_t r[]; };
+layout(push_constant) uniform P { uint loops, stride; } p;
+void main() {
+    uint o = gl_WorkGroupID.x * p.stride; coopmat<float16_t, gl_ScopeSubgroup, M, K, gl_MatrixUseA> x; coopmat<float16_t, gl_ScopeSubgroup, K, N, gl_MatrixUseB> y; coopmat<float16_t, gl_ScopeSubgroup, M, N, gl_MatrixUseAccumulator> z = coopmat<float16_t, gl_ScopeSubgroup, M, N, gl_MatrixUseAccumulator>(float16_t(0));
+    coopMatLoad(x, a, o, K, gl_CooperativeMatrixLayoutRowMajor); coopMatLoad(y, a, o + M * K, N, gl_CooperativeMatrixLayoutRowMajor);
+    for (uint i = 0u; i < p.loops; i++) z = coopMatMulAdd(x, y, z * float16_t(0.5)); coopMatStore(z, r, o, N, gl_CooperativeMatrixLayoutRowMajor);
+}

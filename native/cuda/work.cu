@@ -1,0 +1,3 @@
+// The same task work as in the shaders. Compiled once to PTX (native/cuda/work.ptx), so that users need no CUDA compiler.
+extern "C" __global__ void arith(unsigned* o, unsigned n, unsigned iters) { unsigned i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return; unsigned x = i + 1; for (unsigned k = 0; k < iters; k++) { x = x * 1664525u + 1013904223u; x ^= x >> 13; } o[i] = x; }
+extern "C" __global__ void memory(unsigned* o, const unsigned* a, unsigned n, unsigned iters, unsigned mask) { unsigned i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return; unsigned s = 0; for (unsigned k = 0; k < iters; k++) s ^= a[(i * iters + k) & mask] + k; o[i] = s; }

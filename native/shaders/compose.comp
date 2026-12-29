@@ -1,0 +1,6 @@
+#version 460
+#extension GL_EXT_scalar_block_layout : require
+// Joins the helper's low-resolution layer with the main result.
+layout(local_size_x = 64) in; layout(binding = 0, scalar) buffer A { uint main_[]; }; layout(binding = 1, scalar) readonly buffer B { uint layer[]; }; layout(binding = 2, scalar) writeonly buffer C { uint o[]; };
+layout(push_constant) uniform P { uint n, m; } p;
+void main() { uint i = gl_GlobalInvocationID.x; if (i < p.n) o[i] = main_[i] * 31u ^ layer[i % p.m]; }

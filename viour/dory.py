@@ -20,7 +20,7 @@ class Worker:
     def chat(s, messages, max_tokens=4096, temperature=0.2, think=False, tools=None, timeout=2400, seed=None, on_text=None):
         """Streams, so the time to the first token is real. Returns text, thinking, tool calls, usage and times."""
         b = {'model': s.model, 'messages': messages, 'temperature': temperature, 'max_tokens': max_tokens, 'stream': True, 'stream_options': {'include_usage': True}, 'chat_template_kwargs': {'enable_thinking': bool(think)}}
-        if think: b['think'] = True; b['reasoning_effort'] = think if isinstance(think, str) else 'medium'
+        if think: b['think'] = True; b['reasoning_effort'] = think if isinstance(think, str) else 'medium'; b['reasoning_budget_tokens'] = {'low': 400, 'medium': 1024, 'high': 4096}[b['reasoning_effort']]   # Garlic reads the effort, llama.cpp the budget
         if tools: b['tools'] = tools
         if seed is not None: b['seed'] = seed
         t0 = time.monotonic(); first = None; text = []; thoughts = []; calls = {}; usage = {}; timings = {}; why = None

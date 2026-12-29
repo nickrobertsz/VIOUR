@@ -1,0 +1,5 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "if_common.glsl"
+// clears the counters: indirect arguments 0 1 1
+void main() { if (gl_GlobalInvocationID.x != 0u) return; for (uint i = 0u; i < 16u; i++) CTL[i] = 0u; CTL[1] = CTL[2] = CTL[9] = CTL[10] = 1u; }

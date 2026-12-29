@@ -47,13 +47,13 @@ def check(c, code):
             r = sandbox.run(['g++', '-std=c++20', '-O2', '-g', '-Wall', '-Wextra', '-Werror', '-Wno-misleading-indentation', '-fmax-errors=5', *(['-fsanitize=address,undefined', '-fno-sanitize-recover=all'] if c.meta.get('sanitize', 'yes') == 'yes' else []), '-pthread', '-I', 'native/src', '-I', 'native/include', c.test, '-o', 'test.bin'], d, 120, mem_mb=3000)
             if not r.ok: return 'compile', 'Compiler errors:\n'+hints.explain(r.err[:2500])
             r = sandbox.run(['./test.bin'], d, 90, mem_mb=6000 if 'sanitize' in c.meta else 3000, gpu=c.gpu)
-        elif c.lang == 'python': (d/'viour/__init__.py').parent.mkdir(exist_ok=True); (d/'viour/__init__.py').touch(); r = sandbox.run(['python3', '-B', c.test], d, 90, env={'PYTHONPATH': str(d)})
+        elif c.lang == 'python': (d/'viour/__init__.py').parent.mkdir(exist_ok=True); (d/'viour/__init__.py').touch(); r = sandbox.run(['python3', '-B', c.test], d, 30, env={'PYTHONPATH': str(d)})
         else:
             g = paths.ROOT/'third_party/glslang/build/StandAlone/glslang'
             r = sandbox.run([g, '-V', '--target-env', 'vulkan1.3', '-I'+str(d/'native/shaders'), c.target, '-o', 'out.spv'], d, 60, ro=[g.parent])
             if not r.ok: return 'compile', 'Shader compiler errors:\n'+(r.out+r.err)[:2000]
             r = sandbox.run(['python3', '-B', c.test, 'out.spv'], d, 120, env={'PYTHONPATH': str(d)}, ro=[paths.BUILD], gpu=True)
-        if r.timed_out: return 'timeout', 'The test did not finish (endless loop, or far too slow?).'
+        if r.timed_out: return 'timeout', 'The test did not finish in time: there is an endless loop. Check that every round really ends or makes progress, also when nothing is dropped.'
         return ('pass', '') if r.ok else ('test', 'The test failed:\n'+hints.explain((r.out[-1500:]+r.err[-2200:]).strip() or f'exit code {r.code}', c.lang))
 def accept(c, code, worker):
     t = paths.ROOT/c.target; t.parent.mkdir(parents=True, exist_ok=True); t.write_text(code)

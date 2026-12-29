@@ -1,0 +1,5 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "if_common.glsl"
+// Dependencies, level by level: task i needs task i - bound. One dispatch for each level, a barrier between them. p.n: tasks of one level, p.odd: the level.
+void main() { uint c = gl_GlobalInvocationID.x; if (c >= p.n) return; uint i = p.odd * p.n + c; uint x = X[i] ^ (p.odd == 0u ? 0u : INDEX[i - p.n]); INDEX[i] = work(x, ITERS[i]); }

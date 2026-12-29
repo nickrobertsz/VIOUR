@@ -1,0 +1,5 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "if_common.glsl"
+// A, D, E, F: an ordinary branch. The order of the tasks (INDEX) decides how much the lanes of a group differ.
+void main() { uint i = gl_GlobalInvocationID.x; if (i >= p.n) return; if (p.indexed != 0u) i = INDEX[i]; uint x = X[i], it = ITERS[i]; [[branch]] if (PRED[i] != 0u) { for (uint k = 0u; k < it; k++) x = step1(x); } else { for (uint k = 0u; k < it; k++) x = step1(x); } OUT[i] = x; }

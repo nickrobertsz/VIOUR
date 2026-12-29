@@ -16,18 +16,18 @@ def bootstrap_ratio(pairs, rounds=1000, seed=1):
     ratios = [c / b for b, c in pairs]
     rng = random.Random(seed)
     medians = [statistics.median(rng.choices(ratios, k=len(ratios))) for _ in range(rounds)]
-    medians.sort()
-    low = medians[int(0.025 * rounds)]
-    high = medians[min(rounds - 1, int(0.975 * rounds))]
-    return (medians[rounds // 2] if rounds % 2 == 1 else (medians[rounds // 2 - 1] + medians[rounds // 2]) / 2, low, high)
+    m = sorted(medians)
+    low = m[int(0.025 * rounds)]
+    high = m[min(rounds - 1, int(0.975 * rounds))]
+    return (statistics.median(ratios), low, high)
 
 
 def verdict(pairs, min_gain=0.0):
     if len(pairs) < 3:
-        return 'inconclusive'
+        return "inconclusive"
     estimate, low, high = bootstrap_ratio(pairs)
     if high < 1 - min_gain:
-        return 'faster'
+        return "faster"
     if low > 1 + min_gain:
-        return 'slower'
-    return 'inconclusive'
+        return "slower"
+    return "inconclusive"

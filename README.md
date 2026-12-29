@@ -42,6 +42,10 @@ This ends every sandboxed program, the running job and the workers, and nothing 
 
 VIOUR can only optimise a program if it can tell a right result from a wrong one. That knowledge is an adapter: one JSON file that says how to build and run the program, which settings may change, and what counts as correct. Two examples are in `viour/adapters`; your own go into `config/adapters`. The original folder is never changed.
 
+## Tests
+
+`python3 tests/test_cards.py` checks the 26 parts written from task cards. `test_supervision.py`, `test_ledger.py`, `test_continuation.py`, `test_engineer.py`, `test_harness_clock.py` and `test_harness.py` (needs c-ray) in the same folder check the rest.
+
 ## Documents
 
 - [How it measures, and what went wrong first](docs/MEASURING.md)

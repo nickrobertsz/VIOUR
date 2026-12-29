@@ -64,7 +64,7 @@ def post(path, q, body):
         if s['type'] == 'characterize': spec['mode'] = s['mode'] if s['mode'] in characterize.MODES else 'quick'; only = [x for x in s.get('only') or [] if x in characterize.PHASES]; spec['only'] = only or None
         elif s['type'] in jobs.KINDS:
             if not t['app']: raise ValueError('Choose an application first.')
-            spec.update(folder=t['app'], refs=t['refs'] if s.get('use_refs', True) else [], budget=max(20, min(3600, int(s.get('budget', 120)))), rounds=max(1, min(10, int(s.get('rounds', 3)))), worker=s.get('worker') or None, profile=bool(s.get('profile', True)), patches=bool(s.get('patches')))
+            spec.update(folder=t['app'], refs=t['refs'] if s.get('use_refs', True) else [], budget=max(20, min(3600, int(s.get('budget', 120)))), rounds=max(1, min(10, int(s.get('rounds', 5)))), worker=s.get('worker') or None, profile=bool(s.get('profile', True)), patches=bool(s.get('patches')))
         else: raise ValueError('unknown job')
         return {'id': jobs.start(spec)}
     if path == '/api/app':

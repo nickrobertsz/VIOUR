@@ -29,7 +29,7 @@ def alive(i):
             try: fcntl.flock(h, fcntl.LOCK_SH | fcntl.LOCK_NB); return False
             except BlockingIOError: return True
     except OSError: return False
-def every(): return [f.stem for f in sorted(DIR.glob('*.json'), reverse=True)] if DIR.is_dir() else []
+def every(): return [f.stem for f in sorted(DIR.glob('*.json'), reverse=True) if '.' not in f.stem] if DIR.is_dir() else []
 def active(): return next((info(i) for i in every()[:10] if alive(i)), None)
 def cancel(i): (DIR/f'{i}.cancel').touch()
 def resume(i):

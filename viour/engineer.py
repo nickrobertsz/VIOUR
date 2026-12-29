@@ -6,8 +6,11 @@ BLOCK = re.compile(r'FILE:\s*(\S+)\s*\n<{5,}\s*OLD\n(.*?)\n={5,}\n(.*?)\n?>{5,}\
 class Bad(ValueError): pass
 def apply(text, files, allowed):
     """Edit blocks -> {file: new text}; raises Bad with a sentence that helps the worker."""
-    bl = BLOCK.findall(text); out = {}
+    bl = BLOCK.findall(text)
     if not bl: raise Bad('There is no edit block in the answer.')
+    return edit(bl, files, allowed)
+def edit(bl, files, allowed):
+    out = {}
     for f, old, new in bl:
         if f not in allowed: raise Bad(f'{f} may not be changed; allowed: {", ".join(allowed)}')
         t = out.get(f, files[f]); n = t.count(old)
@@ -41,7 +44,7 @@ def patches(s, share=.4, most=4, tries=3):
             except OSError as e: log['state'] = 'worker failed'; log['why'] = repr(e)[:200]; events.emit('worker.error', worker=s.worker.name, card='patch', why=log['why']); return
             log['tries'] += 1; log['seconds'] = round(log['seconds']+a['total_s'], 1); log['written'] += a['usage'].get('completion_tokens', 0)
             try:
-                fl = apply(a['text'], src, s.app['sources']); n = f'{s.worker.name}-{i+1}'; s.files[n] = fl; d, why = s.h.build({'dims': dict(s.base['dims']), 'files': fl})
+                fl = apply(a['text'], src, s.app['sources']); n = f'{s.worker.name}-{i+1}'; s.files[n] = BLOCK.findall(a['text']); d, why = s.h.build({'dims': dict(s.base['dims']), 'files': fl})
                 if not d: del s.files[n]; raise Bad('It does not build:\n'+why[:1500])
                 log.update(state='built', name=n, diff=[list(b) for b in BLOCK.findall(a['text'])]); s.why[(('PATCH', n),)] = (s.worker.name, a['text'][:600]); done.append(f'- {a["text"][:500]}'); break
             except Bad as e: log['why'] = str(e)[:600]; msgs = msgs[:2]+[{'role': 'assistant', 'content': a['text'][:3000] or '(nothing)'}, {'role': 'user', 'content': f'{e}\nAnswer with corrected edit blocks only.'}]

@@ -9,3 +9,4 @@ except ValueError: pass
 rows = [{'offset': o, 'frame_ms': f, 'missed': m} for o, f, m in [(4, 20, True), (4, 22, False), (-8, 15, False), (0, 15, False), (0, 17, False), (0, 13, False), (-16, 10, True)]]
 s = summary(rows); assert [x['offset'] for x in s] == [-16, -8, 0, 4] and s[2] == {'offset': 0, 'n': 3, 'median_ms': 15, 'missed': 0.0} and s[3]['missed'] == 0.5 and s[3]['median_ms'] == 21, s
 assert best(s)['offset'] == 0 and best(s, 1.0)['offset'] == -16 and best([]) is None
+r = classify(-0.5, 16, 'previous'); assert r == {'legal': True, 'stale_frames': 1} and type(r['stale_frames']) is int, ('offsets can be fractions: use math.ceil(-offset / frame_ms)', r)

@@ -1,0 +1,7 @@
+- `par_static`: the caller uses ceiling division, overlapping thread 1. Replace `(n + threads - 1) / threads` with `n / threads`. This fixes the reported failure.
+- `par_static` and `par_interleaved`: remove `if (threads > n) threads = n;` to preserve the requested thread count.
+- `par_dynamic` and `par_guided`: the caller processes only one chunk, leaving tasks unfinished when `threads == 1`.
+- Both also risk `std::terminate()` by returning from the caller’s retry loop before joining workers.
+- In each, extract the existing worker loop into a shared lambda `work`, launch `threads - 1` copies, call `work()` on the caller, then join all workers.
+- For strict thread-count compliance, remove the `n == 0` early returns from all four functions.
+- `spread` already passes the supplied tests.

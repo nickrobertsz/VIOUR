@@ -70,7 +70,10 @@ def work(c, w):
     ctx = ''.join(f'\n\nFile {f}:\n```\n{(paths.ROOT/f).read_text()}\n```' for f in c.context); test = (paths.ROOT/c.test).read_text()
     base = [{'role': 'system', 'content': shared()}, {'role': 'user', 'content': f'{RULES[c.lang]}\n\nTask {c.id}: write {c.target}.\n\n{c.body}{ctx}\n\nThis test must pass:\n```\n{test}\n```'+(f'\n\nThe supervisor says:\n{guide}' if guide else '')}]
     msgs = base; last = ''; same = 0; t0 = time.time(); total = 0; events.emit('card.start', card=c.id, worker=w.name, guided=bool(guide))
-    k = c.state.get('attempts', 0)
+    k = c.state.get('attempts', 0); old = paths.ROOT/c.target
+    if old.exists():        # opened again after a review: repair what is there instead of starting from nothing
+        v, why = check(c, old.read_text())
+        if v != 'pass': msgs = base+[{'role': 'assistant', 'content': f'```\n{old.read_text()}\n```'}, {'role': 'user', 'content': 'A review found that this version is not right yet.\n'+why+'\n\nFind the cause, fix it, and return the complete corrected file.'}]
     for i in range(1, TRIES+1):
         if sandbox.STOP.exists(): c.save(status='open'); return 'stopped'
         t = time.time(); room = w.context-len(json.dumps(msgs))//3-200

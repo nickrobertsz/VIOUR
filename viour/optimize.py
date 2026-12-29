@@ -23,13 +23,18 @@ class Search:
         """ch: tuple of (setting, value); PATCH values name files made by a worker"""
         d = dict(s.base['dims']); fl = {}
         for k, v in ch:
-            if k == 'PATCH': fl.update(s.files[v])
+            if k == 'PATCH':        # one after the other, so that two changes of the same file are both there; Bad when they do not fit together
+                src = {f: fl.get(f) or (s.h.src/f).read_text(errors='replace') for f in s.app['sources']}; fl.update(engineer.edit(s.files[v], src, s.app['sources']))
             else: d[k] = v
         return {'dims': d, 'files': fl}
     def time_of(s, ch):
-        s.tick(); ms, bad = s.h.measure(s.cand(ch)); n = name(ch)
+        s.tick(); n = name(ch)
+        if n in s.tried: return None        # wrong once is wrong: no second chance by luck
+        try: ms, bad = s.h.measure(s.cand(ch))
+        except engineer.Bad as e: ms, bad = None, {'verdict': 'FAILED TO BUILD', 'why': str(e)}
         if ms is None:
-            if n not in s.tried: s.tried[n] = bad; s.note(ch, bad); s.on({'candidate': n, 'verdict': bad['verdict'], 'why': bad['why'][:200]})
+            if ch == (): raise RuntimeError('the original program failed during the search: '+bad['why'][:500])
+            s.samples.pop(n, None); s.tried[n] = bad; s.best_at = [x for x in s.best_at if x[2] != n]; s.note(ch, bad); s.on({'candidate': n, 'verdict': bad['verdict'], 'why': bad['why'][:200]})
             return None
         s.samples.setdefault(n, []).append(ms); s.on({'candidate': n, 'ms': ms, 'left': s.left()}); m = statistics.median(s.samples[n]); b = s.samples.get(name(()))
         if b and (not s.best_at or m < s.best_at[-1][1]): s.best_at.append((round(time.monotonic()-s.t0, 1), round(m, 3), n))
@@ -75,9 +80,9 @@ class Search:
             if name(c) in s.tried: continue
             if name(c) in s.samples or s.time_of(c) is not None: alive.append(c)
         s.untested = [name(c) for c in first+rest if name(c) not in by]; s.time_of(())
-        good = [c for c in alive if statistics.median(s.samples[name(c)]) < base()*1.03]; s.on({'step': 'closer look', 'candidates': len(good)})
+        alive = [c for c in alive if name(c) in s.samples]; good = [c for c in alive if statistics.median(s.samples[name(c)]) < base()*1.03]; s.on({'step': 'closer look', 'candidates': len(good)})
         if len(good) > 1:
-            each = statistics.mean([statistics.median(s.samples[name(c)]) for c in good])/1e3+.08; n = max(len(good), int(s.left()*.3/each)); res = halve([name(c) for c in good], lambda k: s.time_of(by[k]) or 1e9, min(n, 6*len(good)), s.r); good.sort(key=lambda c: statistics.median(s.samples[name(c)]))
+            each = statistics.mean([statistics.median(s.samples[name(c)]) for c in good])/1e3+.08; n = max(len(good), int(s.left()*.3/each)); res = halve([name(c) for c in good], lambda k: s.time_of(by[k]) or 1e9, min(n, 6*len(good)), s.r); good = [c for c in good if name(c) in s.samples]; good.sort(key=lambda c: statistics.median(s.samples[name(c)]))
         # join: keep a change only when it helps on top of what is already there
         s.on({'step': 'joining', 'candidates': len(good)}); best = (); stop = time.monotonic()+s.left()*.55
         for c in good:

@@ -7,6 +7,7 @@
  "output": "mandelbrot.png", "output_type": "image", "gpu": true,
  "accept": {"min_psnr": 38.0, "max_large_differences": 0.004, "max_mean_shift": 0.05},
  "cases": {"tune": [{}], "hidden": [{"patch": [["src/main.cpp", "const int HEIGHT = 2400", "const int HEIGHT = 1600"], ["shaders/shader.comp", "#define HEIGHT 2400", "#define HEIGHT 1600"]]}, {"patch": [["shaders/shader.comp", "const int M =128", "const int M =400"]]}]},
+ "random": {"vars": {"h": [640, 2300, 32], "m": [100, 300, 1]}, "case": {"patch": [["src/main.cpp", "const int HEIGHT = 2400", "const int HEIGHT = <h>"], ["shaders/shader.comp", "#define HEIGHT 2400", "#define HEIGHT <h>"], ["shaders/shader.comp", "const int M =128", "const int M =<m>"]]}},
  "default": {"O": "-O2", "MARCH": "", "GPU": "", "GROUP": "32", "READBACK": "plain"},
  "dims": {
   "O": {"stage": "build", "values": ["-O2", "-O3", "-Ofast"], "about": "optimisation level of the processor part", "topics": ["compiler"]},

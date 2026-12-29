@@ -3,3 +3,4 @@ L = {'MIT': 'MIT License\n\nPermission is hereby\ngranted, free of   charge, to 
 for k, t in L.items(): assert detect(t) == k, (k, detect(t))
 assert detect('// SPDX-License-Identifier: Apache-2.0\nall rights reserved') == 'Apache-2.0' and detect('/* spdx-license-identifier: LGPL-2.1-or-later */') == 'LGPL' and detect('SPDX-License-Identifier: CC-BY-NC-4.0') == 'CC-BY-NC' and detect('') == 'unknown'
 assert use('MIT') == 'copy with notice' and use('LGPL') == 'link or keep separate' and use('GPL-2.0') == 'separate program only' and use('unknown') == use('CC-BY') == use('proprietary') == 'ideas only'
+assert detect('SPDX-License-Identifier: UNKNOWN\nSPDX-License-Identifier: MIT') == 'MIT', 'look at every SPDX line until one is known'

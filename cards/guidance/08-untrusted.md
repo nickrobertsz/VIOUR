@@ -1,0 +1,9 @@
+- The answer was cut off after excessive speculative comments. Remove them and return a complete, fenced Python code block.
+- `scan` uses substring matching. Use `\b` boundaries around both AI phrases and commands to prevent false positives.
+- Enforce override order with `r'\b(?:ignore|disregard|forget)\b.*\b(?:instructions|rules|prompt)\b'`.
+- Replace the first-pipe logic with `r'\b(?:curl|wget)\b.*\|\s*(?:sudo\s+)?(?:sh|bash|python3?)\b'`. This excludes `Curling` and handles later pipes.
+- Use case-insensitive matching and preserve the existing `if/elif` priority.
+- Store `line.strip()` instead of `line`.
+- `quote` must wrap the entire input. Delete all marker-searching and slicing logic.
+- Set `escaped = text.replace('<<<', '< < <').replace('>>>', '> > >')`.
+- Return `f"<<<DATA {tag}\n{escaped}\nDATA {tag}>>>"`.

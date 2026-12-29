@@ -14,3 +14,6 @@ w('sys/class/powercap/intel-rapl:0/name', 'package-0\n'); w('sys/class/powercap/
 assert energy_uj(r) == {'package-0': 5000000}, energy_uj(r)
 assert power_w({'a': 0, 'b': 9, 'c': 1}, {'a': 30000000, 'b': 1}, 2.0) == {'a': 15.0}
 temperatures(); cpu_mhz(); energy_uj()
+import inspect
+for g in (temperatures, cpu_mhz, energy_uj): assert str(inspect.signature(g).parameters['root'].default) == '/', (g.__name__, "the default of root must be '/', otherwise the folder where the program was started is searched")
+assert power_w({'a': 5}, {'a': 5}, 1) == {'a': 0.0}, 'no change is 0 watts, not a counter that ran backwards'

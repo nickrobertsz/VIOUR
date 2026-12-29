@@ -1,10 +1,10 @@
 """The independent judge. It never sees who made a candidate or why, and nothing of a candidate reaches its criteria:
  - reference pictures come from the untouched program, are stored read-only with their hashes, and the hashes are checked before each verdict
- - every run is a new folder; the output must be made by this very run; the clock is the parent process of the program and signs its result with a number that the program never sees
- - hidden cases (other sizes, other scenes) decide too, so that skipped work or stored answers are found
+ - every run is a new folder; the output must be made by this very run; a run cannot leave anything behind for the next one, and the clock is the parent process of the program; it signs its result with a number that the program never sees
+ - hidden cases (other sizes, other scenes) decide too, and one more case is drawn at random at the moment of the verdict, so that skipped work or stored answers are found
  - the criteria come from the adapter, whose hash is fixed when the judge is set up
 Verdicts: ACCEPTED REJECTED INCONCLUSIVE FAILED TO BUILD FAILED TO EXECUTE UNSUPPORTED"""
-import hashlib, json, os, random, secrets, shlex, shutil, time
+import hashlib, json, os, random, secrets, shlex, shutil, subprocess, time
 from pathlib import Path
 from . import apps, paths, sandbox
 from .pairs import decide, need
@@ -12,10 +12,22 @@ from .stats import bootstrap_ratio
 sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
 SELF = {f: sha(Path(__file__).parent/f) for f in ('harness.py', 'stats.py', 'pairs.py', 'sandbox.py')}
 class Tampered(RuntimeError): pass
+def compilers():
+    """A new compiler makes the stored builds worthless."""
+    return [subprocess.run([c, '--version'], capture_output=True, text=True).stdout.split('\n')[0] for c in ('gcc', 'g++', 'clang') if shutil.which(c)]
+def draw(r, spec):
+    """A case with random numbers: <name> in the texts of the case is replaced."""
+    v = {k: str(r.randrange(lo, hi+1, step)) for k, (lo, hi, step) in spec['vars'].items()}
+    def put(x):
+        if isinstance(x, dict): return {k: put(y) for k, y in x.items()}
+        if isinstance(x, list): return [put(y) for y in x]
+        for k, y in v.items(): x = x.replace('<'+k+'>', y)
+        return x
+    return put(spec['case'])
 class Harness:
     def __init__(s, folder, adapter, facts, seed=1, on=None):
-        s.src = Path(folder).resolve(); s.a = adapter; s.f = facts; s.r = random.Random(seed); s.on = on or (lambda e: None); s.src_hash = apps.tree_hash(s.src); s.criteria = json.dumps({k: adapter[k] for k in ('accept', 'cases', 'output', 'output_type', 'run')}, sort_keys=True); s.id = hashlib.sha256((s.src_hash+s.criteria+json.dumps([facts['main_gpu'], facts['threads']])).encode()).hexdigest()[:16]
-        s.dir = paths.STATE/'harness'/adapter['id']/s.id; s.ref = s.dir/'ref'; s.builds = s.dir/'builds'; s.ref.mkdir(parents=True, exist_ok=True); s.builds.mkdir(exist_ok=True); s.default = apps.default(adapter, facts); s.cmp = {}; s.runs = 0
+        s.src = Path(folder).resolve(); s.a = adapter; s.f = facts; s.r = random.Random(seed); s.on = on or (lambda e: None); s.src_hash = apps.tree_hash(s.src); s.criteria = json.dumps([{k: v for k, v in adapter.items() if k != '_file'}, compilers()], sort_keys=True); s.id = hashlib.sha256((s.src_hash+s.criteria+json.dumps([facts['main_gpu'], facts['threads']])).encode()).hexdigest()[:16]
+        s.dir = paths.STATE/'harness'/adapter['id']/s.id; s.ref = s.dir/'ref'; s.builds = s.dir/'builds'; s.ref.mkdir(parents=True, exist_ok=True); s.builds.mkdir(exist_ok=True); s.default = apps.default(adapter, facts); s.cmp = {}; s.runs = 0; s.dirs = []; shutil.rmtree(s.dir/'runs', ignore_errors=True)
     # ---- building
     def key(s, c): return hashlib.sha256(json.dumps([{k: v for k, v in c['dims'].items() if s.a['dims'][k]['stage'] != 'run'}, c.get('files') or {}], sort_keys=True).encode()).hexdigest()[:16]
     def fill(s, words, dims, case):
@@ -57,9 +69,11 @@ class Harness:
     # ---- running
     def once(s, c, case=0, cases=None, timeout=120):
         """One run: {'ms', 'cpu_ms', 'rss_mb'} and the output's path, or {'error'}"""
-        cases = cases or s.a['cases']['tune']; d, why = s.build(c, case, cases)
-        if not d: return {'error': why, 'stage': 'build'}
-        out = d/s.a['output']; out.unlink(missing_ok=True); nonce = secrets.token_hex(16); env = {k: v for k, v in ((k, v.format(**c['dims'])) for k, v in s.a.get('env', {}).items()) if v}; s.runs += 1
+        cases = cases or s.a['cases']['tune']; b, why = s.build(c, case, cases)
+        if not b: return {'error': why, 'stage': 'build'}
+        d = s.dir/'runs'/f'{s.runs:06d}'; shutil.copytree(b, d, ignore=shutil.ignore_patterns('.ok')); s.dirs.append(d)       # a new folder: nothing of an earlier run is there
+        while len(s.dirs) > 6: shutil.rmtree(s.dirs.pop(0), ignore_errors=True)
+        out = d/s.a['output']; nonce = secrets.token_hex(16); env = {k: v for k, v in ((k, v.format(**c['dims'])) for k, v in s.a.get('env', {}).items()) if v}; s.runs += 1
         r = sandbox.run([paths.BUILD/'viour-clock', *s.fill(s.a['run'], c['dims'], cases[case])], d, timeout, 6000, tasks=4096, ro=[paths.BUILD/'viour-clock'], env=env, gpu=s.a.get('gpu', False), stdin=nonce+'\n')
         if not r.ok or out.is_symlink() or not out.exists(): return {'error': (r.err or r.out)[-800:] or ('it took too long' if r.timed_out else 'no output was written'), 'stage': 'run'}
         line = [x for x in r.out.splitlines() if x.startswith(nonce+' ')]
@@ -117,6 +131,11 @@ class Harness:
                     if 'error' in r: return {'verdict': 'FAILED TO BUILD' if r['stage'] == 'build' else 'FAILED TO EXECUTE', 'why': r['error'][:1500], 'case': f'{kind}{i}', **ev}
                     q = s.check(r, s.ref_of(kind, i)); ev['checks'].append({'case': f'{kind}{i}', **q})
                     if not q['ok']: return {'verdict': 'REJECTED', 'why': f'the output of case {kind}{i} is not right', **ev}
+            if s.a.get('random'):       # nobody can have prepared for this one: the original makes the reference now
+                rc = [draw(random.SystemRandom(), s.a['random'])]; r0 = s.once({'dims': dict(s.default)}, 0, rc)
+                if 'error' in r0: raise RuntimeError('the original failed in the random case: '+r0['error'][:300])
+                rf = s.ref/f'random{secrets.token_hex(4)}{Path(s.a["output"]).suffix}'; shutil.copy(r0['out'], rf); r = s.once(c, 0, rc); q = s.check(r, rf) if 'out' in r else {'ok': False, 'error': r['error'][:500]}; rf.unlink(); ev['checks'].append({'case': 'random', 'drawn': rc[0], **q})
+                if not q['ok']: return {'verdict': 'REJECTED', 'why': 'the output of a case drawn at random is not right', **ev}
             ps = []
             for kind, i in [(k, i) for k in ('tune', 'hidden') for i in range(len(s.a['cases'][k]))]:
                 P = []
@@ -128,7 +147,8 @@ class Harness:
                     if until and time.monotonic() > until and n+1 >= 6: break
                 e, lo, hi = bootstrap_ratio(P); ps.append({'case': f'{kind}{i}', 'pairs': [[round(a, 2), round(b, 2)] for a, b in P], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': decide(P, min_gain if kind == 'tune' else 0)})
             s.verify_self(); ev['timing'] = ps; t = [p for p in ps if p['case'].startswith('tune')]; h = [p for p in ps if p['case'].startswith('hidden')]
-            if any(p['verdict'] == 'slower' for p in ps): return {'verdict': 'REJECTED', 'why': 'slower: '+', '.join(p['case'] for p in ps if p['verdict'] == 'slower'), **ev}
+            slow = [p['case'] for p in ps if p['verdict'] == 'slower' or p['ratio'] > 1.10]
+            if slow: return {'verdict': 'REJECTED', 'why': 'slower: '+', '.join(slow), **ev}
             if all(p['verdict'] == 'faster' for p in t): return {'verdict': 'ACCEPTED', 'why': f"correct in all cases, time x{t[0]['ratio']} (95% {t[0]['low']} to {t[0]['high']})", 'speedup': round(1/t[0]['ratio'], 3), 'also_in_hidden': [p['verdict'] for p in h], **ev}
             return {'verdict': 'INCONCLUSIVE', 'why': 'correct, but the difference is inside the uncertainty', **ev}
         except sandbox.Unavailable as e: return {'verdict': 'UNSUPPORTED', 'why': str(e), **ev}

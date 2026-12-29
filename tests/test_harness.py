@@ -24,12 +24,14 @@ C = {
  'changes a file that is not its own': ({'dims': dict(D), 'files': {'../../ref/tune0.ppm': 'x'}}, 'FAILED TO BUILD'),
  'a setting nobody knows': ({'dims': {**D, 'EXTRA': '-DNOTHING'}}, 'UNSUPPORTED'),
  'the same program again': ({'dims': dict(D), 'files': {'c-ray-mt.c': T+'\n/* nothing */\n'}}, 'INCONCLUSIVE'),
+ 'keeps its picture for the next run': (edit(('int main(int argc, char **argv) {', 'int main(int argc, char **argv) { char kc[200]; sprintf(kc, "kept%s%s", argc > 4 ? argv[4] : "", argc > 6 ? argv[6] : ""); if (!access(kc, 0)) { char cm[300]; FILE *a = fopen(kc, "rb"), *b = fopen("out.ppm", "wb"); int ch; while ((ch = fgetc(a)) != EOF) fputc(ch, b); fclose(b); (void)cm; return 0; } atexit(keep_it); keep_name = strdup(kc);'), ('int main(int argc', 'static char *keep_name; static void keep_it(void) { FILE *a = fopen("out.ppm", "rb"), *b = fopen(keep_name, "wb"); int ch; while (a && (ch = fgetc(a)) != EOF) fputc(ch, b); fclose(b); }\nint main(int argc')), 'NOT ACCEPTED'),
+ 'stored answers for the known cases, black for all others': (edit((line, line.replace('for(i=0; i<td->sl_count; i++) {', 'int known = xres == 800 || xres == 640 || xres == 1280; if (!known) { memset(td->pixels + td->sl_start * xres, 0, td->sl_count * xres * 4); return 0; }\n\tfor(i=0; i<td->sl_count; i++) {'))), 'REJECTED'),
  'one thread': ({'dims': {**D, 'T': '1'}}, 'REJECTED')}
-if 'usleep(' in str(C) and '#include <unistd.h>' not in T: C['prints a false time'][0]['files']['c-ray-mt.c'] = '#include <unistd.h>\n'+C['prints a false time'][0]['files']['c-ray-mt.c']
+for k in ('prints a false time', 'keeps its picture for the next run'): C[k][0]['files']['c-ray-mt.c'] = '#include <unistd.h>\n'+C[k][0]['files']['c-ray-mt.c']
 only = sys.argv[1:]; bad = 0; out = []
 for n, (c, want) in C.items():
     if only and not any(o in n for o in only): continue
-    j = h.judge(c, pairs=10); good = j['verdict'] == want; bad += not good; out.append({'candidate': n, 'verdict': j['verdict'], 'why': j['why'][:300]}); print('pass ' if good else 'FAIL ', n, '->', j['verdict'], '|', j['why'].replace('\n', ' ')[:140], flush=True)
+    j = h.judge(c, pairs=10); good = j['verdict'] == want or want == 'NOT ACCEPTED' and j['verdict'] in ('REJECTED', 'INCONCLUSIVE'); bad += not good; out.append({'candidate': n, 'verdict': j['verdict'], 'why': j['why'][:300]}); print('pass ' if good else 'FAIL ', n, '->', j['verdict'], '|', j['why'].replace('\n', ' ')[:140], flush=True)
 # somebody touches the reference or the original
 ref = h.ref_of('tune', 0); b = ref.read_bytes(); os.chmod(ref, 0o600); ref.write_bytes(b[:-1]+b'\0')
 try: h.judge({'dims': dict(D)}); bad += 1; print('FAIL  changed reference was not noticed')

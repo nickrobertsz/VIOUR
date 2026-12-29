@@ -2,7 +2,7 @@
   run       one thread per worker takes cards; a blocked card becomes a ticket (state/tickets/ID.md)
   ticket    a bigger model is asked only then, for guidance as text: it gets no tools and changes nothing. Off unless VIOUR_ESCALATE is set to a command that reads the ticket on stdin
   watchdog  a process of its own: heartbeat, memory, runaway cgroup. It works when every AI session is dead"""
-import json, os, shlex, signal, subprocess, sys, threading, time
+import json, os, shlex, shutil, signal, subprocess, sys, threading, time
 from . import cards, dory, events, paths, sandbox
 TICKETS = paths.STATE/'tickets'; BEAT = paths.STATE/'heartbeat.json'
 def avail_mb():
@@ -20,6 +20,16 @@ def stop(why='asked'):
         except OSError: pass
 def resume(): sandbox.STOP.unlink(missing_ok=True); sandbox.PAUSE.unlink(missing_ok=True); events.emit('resume')
 def pause(): sandbox.PAUSE.touch(); events.emit('pause')
+def quarantine(root=None):
+    """Back to the last committed state of the code. Nothing is lost: changed and new files go to state/quarantine first."""
+    root = root or paths.ROOT; g = lambda *a: subprocess.run(['git', '-C', str(root), *a], capture_output=True, text=True, check=True).stdout; ch = [x for x in g('diff', '--name-only', '-z', 'HEAD').split('\0') if x]; new = [x for x in g('ls-files', '-z', '--others', '--exclude-standard').split('\0') if x]
+    if not ch+new: return []
+    d = paths.STATE/'quarantine'/time.strftime('%Y%m%d-%H%M%S'); d.mkdir(parents=True); (d/'changes.patch').write_text(g('diff', '--binary', 'HEAD'))
+    for f in ch+new:
+        if (root/f).is_file(): t = d/f; t.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(root/f, t)
+    if ch: g('checkout', 'HEAD', '--', *ch)
+    for f in new: (root/f).unlink()
+    events.emit('quarantine', folder=d.name, files=ch+new); return ch+new
 def ticket(c):
     TICKETS.mkdir(exist_ok=True); n = c.state.get('attempts', 1); r = c.dir/f'result{n}.txt'; a = c.dir/f'answer{n}.md'
     f = TICKETS/f'{c.id}.md'; f.write_text(f'# Blocked card {c.id}\n\n{c.body}\n\n## Test\n\n```\n{(paths.ROOT/c.test).read_text()}\n```\n\n## Last answer\n\n{a.read_text() if a.exists() else ""}\n\n## Result\n\n{r.read_text() if r.exists() else ""}\n'); events.emit('ticket', card=c.id)

@@ -10,7 +10,7 @@ from pathlib import Path
 from . import paths
 STOP = paths.STATE/'STOP'      # exists = nothing may start
 PAUSE = paths.STATE/'PAUSE'
-SLICE = 'viour.slice'
+SLICE = os.environ.get('VIOUR_SLICE', 'viour.slice')
 class Unavailable(RuntimeError): pass
 class Stopped(RuntimeError): pass
 class Refused(PermissionError): pass
@@ -42,7 +42,7 @@ def command(argv, work, ro=(), env=None, gpu=False, net=False):
         a += ['--dev-bind-try', '/dev/dri', '/dev/dri', '--ro-bind-try', '/sys', '/sys']
         for d in Path('/dev').glob('nvidia*'): a += ['--dev-bind-try', str(d), str(d)]
     for r in ro: r = str(Path(r).resolve()); a += ['--ro-bind', r, r]
-    a += ['--bind', str(work), str(work), '--chdir', str(work)]
+    a += ['--bind', str(work), str(work), '--remount-ro', '/', '--chdir', str(work)]
     for k, v in {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': str(work), 'LANG': 'C.UTF-8', 'TMPDIR': '/tmp', **(env or {})}.items(): a += ['--setenv', k, str(v)]
     return a+['--', *map(str, argv)]
 def run(argv, work, timeout=60, mem_mb=2048, tasks=256, ro=(), env=None, gpu=False, cpus=None, stdin=None, max_out=4_000_000):

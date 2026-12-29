@@ -74,7 +74,7 @@ def work(c, w):
     for i in range(1, TRIES+1):
         if sandbox.STOP.exists(): c.save(status='open'); return 'stopped'
         t = time.time(); room = w.context-len(json.dumps(msgs))//3-200
-        a = w.chat(msgs, max_tokens=max(1500, min(room, 9000)), temperature=0.2 if same == 0 else 0.7, think='medium' if i > 1 else False)
+        a = w.chat(msgs, max_tokens=max(1500, min(room, 4500 if i == 1 else 5500)), temperature=0.2 if same == 0 else 0.7, think='medium' if i > 1 else False)
         code = code_of(a['text'], c.lang, a['finish'] == 'stop'); k += 1; (c.dir/f'answer{k}.md').write_text(a['text'])
         v, why = check(c, code) if code else ('empty', 'There was no code block in the answer, or it was cut off.'); (c.dir/f'result{k}.txt').write_text(v+'\n'+why); total += a['usage'].get('completion_tokens') or 0; c.save(attempts=k, tries=i)
         events.emit('card.try', card=c.id, worker=w.name, attempt=k, verdict=v, seconds=round(time.time()-t, 1), written=a['usage'].get('completion_tokens'), prompt=a['usage'].get('prompt_tokens'), ttft=round(a['ttft_s'], 1), guided=bool(guide), why=next((l for l in why.splitlines() if 'rror' in l and 'errors:' not in l), why)[:240])

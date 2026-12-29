@@ -13,7 +13,7 @@ def line(r):
 def main():
     ap = argparse.ArgumentParser(prog='viour', description=__doc__); s = ap.add_subparsers(dest='c', required=True)
     p = s.add_parser('supervise'); p.add_argument('workers', nargs='*'); p.add_argument('--once', action='store_true')
-    for n in ('stop', 'pause', 'resume', 'status', 'watchdog'): s.add_parser(n)
+    for n in ('stop', 'pause', 'resume', 'status', 'watchdog', 'recover'): s.add_parser(n)
     p = s.add_parser('log'); p.add_argument('-f', action='store_true'); p.add_argument('-n', type=int, default=30)
     p = s.add_parser('job'); p.add_argument('id')
     p = s.add_parser('ui', help='the local interface'); p.add_argument('--port', type=int, default=8790); p.add_argument('--no-browser', action='store_true')
@@ -31,6 +31,7 @@ def main():
     elif a.c == 'pause': supervisor.pause()
     elif a.c == 'resume': supervisor.resume()
     elif a.c == 'status': print(status())
+    elif a.c == 'recover': f = supervisor.quarantine(); print(f'{len(f)} changed files moved to state/quarantine, the code is back at the last commit:' if f else 'Nothing was changed.', *f, sep='\n  ')
     elif a.c == 'watchdog': supervisor.watchdog()
     elif a.c == 'job': from . import jobs; jobs.run(a.id)
     elif a.c == 'ui': from . import server; server.serve(a.port, not a.no_browser)

@@ -6,3 +6,4 @@ apps/src/
 __pycache__/
 *.pyc
 config/workers.json
+config/local.json

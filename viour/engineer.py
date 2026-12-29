@@ -1,0 +1,49 @@
+"""Source changes made by a worker. A change is an edit of the files that the adapter allows, checked by the policy, built and run in the sandbox, and measured by the same search as everything else. The worker is told what failed; it never judges."""
+import json, re, time
+from . import events, policy
+SYS = 'You are a careful performance engineer. You make one small change to one source file so that the program runs faster and its output stays the same. You answer with edit blocks and nothing else. Each block is:\nFILE: name\n<<<<<<< OLD\nexact lines from the file\n=======\nnew lines\n>>>>>>> NEW\nThe OLD part must be copied exactly from the file and must occur in it only once. Keep it short. Do not change the size of the output, the number of samples, the precision of the result or the command line. Do not store or fake results.'
+BLOCK = re.compile(r'FILE:\s*(\S+)\s*\n<{5,}\s*OLD\n(.*?)\n={5,}\n(.*?)\n?>{5,}\s*NEW', re.S)
+class Bad(ValueError): pass
+def apply(text, files, allowed):
+    """Edit blocks -> {file: new text}; raises Bad with a sentence that helps the worker."""
+    bl = BLOCK.findall(text); out = {}
+    if not bl: raise Bad('There is no edit block in the answer.')
+    for f, old, new in bl:
+        if f not in allowed: raise Bad(f'{f} may not be changed; allowed: {", ".join(allowed)}')
+        t = out.get(f, files[f]); n = t.count(old)
+        if not old.strip() or n != 1: raise Bad(f'The OLD part of the block for {f} occurs {n} times in the file; it must occur exactly once, copied with its tabs and spaces.')
+        out[f] = t.replace(old, new)
+    for f, t in out.items():
+        had = set(policy.violations(files[f], 'cpp')); v = [x for x in policy.violations(t, 'cpp') if x not in had]
+        if v: raise Bad('That is not allowed: '+'; '.join(v))
+        if t == files[f]: raise Bad(f'{f} was not changed.')
+    return out
+def excerpt(text, limit):
+    if len(text) <= limit: return text
+    # function bodies are where time goes: skip the head, keep the end
+    return text[:limit//4]+'\n/* ... lines left out ... */\n'+text[-(limit*3//4):]
+def patches(s, share=.4, most=4, tries=3):
+    """Asks for up to `most` different changes inside a share of the time left. Fills s.files (name -> files) and s.patch_log."""
+    s.patch_log = []; end = time.monotonic()+s.left()*share; src = {f: (s.h.src/f).read_text(errors='replace') for f in s.app['sources']}; room = max(4000, min(24000, int(s.worker.context*1.6)))//len(src)
+    ideas = [f"- {x['mechanism']}" for r in s.refs for x in [r['analysis']] if x['relevant'] and x['mechanism']]; hints = []
+    if s.profile:
+        from .prior import suggest
+        from .apps import space
+        hints = [f"- {x['why']}" for x in suggest(s.app, space(s.app, s.f), s.profile, s.f)]
+    ctx = f"The program: {s.app['name']}, a {s.app['kind']}.\nThe machine: {s.f['cores']} cores, {s.f['threads']} threads.\n"+('Measured on this machine:\n'+'\n'.join(hints)+'\n' if hints else '')+('Ideas from references (untested):\n'+'\n'.join(ideas)+'\n' if ideas else '')+''.join(f'\nFILE: {f}\n{excerpt(t, room)}\n' for f, t in src.items()); done = []
+    for i in range(most):
+        if time.monotonic() > end: break
+        ask = 'Give one change that makes the program faster.'+(' These were already tried, choose a different idea:\n'+'\n'.join(done) if done else ''); msgs = [{'role': 'system', 'content': SYS}, {'role': 'user', 'content': ctx+'\n'+ask}]; log = {'worker': s.worker.name, 'tries': 0, 'written': 0, 'seconds': 0, 'state': 'given up'}; s.patch_log.append(log)
+        for k in range(tries):
+            if time.monotonic() > end: log['state'] = 'out of time'; break
+            s.tick()
+            try: a = s.worker.chat(msgs, max_tokens=2500, temperature=.2+.2*k, think='low' if k else False, timeout=max(20, end-time.monotonic()+30))
+            except OSError as e: log['state'] = 'worker failed'; log['why'] = repr(e)[:200]; events.emit('worker.error', worker=s.worker.name, card='patch', why=log['why']); return
+            log['tries'] += 1; log['seconds'] = round(log['seconds']+a['total_s'], 1); log['written'] += a['usage'].get('completion_tokens', 0)
+            try:
+                fl = apply(a['text'], src, s.app['sources']); n = f'{s.worker.name}-{i+1}'; s.files[n] = fl; d, why = s.h.build({'dims': dict(s.base['dims']), 'files': fl})
+                if not d: del s.files[n]; raise Bad('It does not build:\n'+why[:1500])
+                log.update(state='built', name=n, diff=[list(b) for b in BLOCK.findall(a['text'])]); s.why[(('PATCH', n),)] = (s.worker.name, a['text'][:600]); done.append(f'- {a["text"][:500]}'); break
+            except Bad as e: log['why'] = str(e)[:600]; msgs = msgs[:2]+[{'role': 'assistant', 'content': a['text'][:3000] or '(nothing)'}, {'role': 'user', 'content': f'{e}\nAnswer with corrected edit blocks only.'}]
+        else: done.append(f"- (failed: {log.get('why', '')[:150]})")
+        s.on({'patch': log.get('name', 'none'), 'state': log['state'], 'tries': log['tries']})

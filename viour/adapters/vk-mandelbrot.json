@@ -1,0 +1,18 @@
+{
+ "id": "vk-mandelbrot", "name": "vulkan_minimal_compute (Vulkan compute renderer)", "language": "C++ and GLSL", "source_url": "https://github.com/Erkaman/vulkan_minimal_compute", "license": "MIT", "kind": "GPU renderer",
+ "match": {"files": ["src/main.cpp", "src/lodepng.cpp", "shaders/shader.comp"], "contains": {"src/main.cpp": "mandelbrot"}},
+ "sources": ["src/main.cpp", "shaders/shader.comp"],
+ "build": [["$glslang", "-V", "--quiet", "shaders/shader.comp", "-o", "shaders/comp.spv"], ["g++", "-std=c++11", "-DNDEBUG", "{O}", "{MARCH}", "-I$vulkan_headers", "-o", "app", "src/main.cpp", "src/lodepng.cpp", "$vulkan_loader"]],
+ "run": ["./app"], "env": {"VK_LOADER_DEVICE_SELECT": "{GPU}"},
+ "output": "mandelbrot.png", "output_type": "image", "gpu": true,
+ "accept": {"min_psnr": 38.0, "max_large_differences": 0.004, "max_mean_shift": 0.05},
+ "cases": {"tune": [{}], "hidden": [{"patch": [["src/main.cpp", "const int HEIGHT = 2400", "const int HEIGHT = 1600"], ["shaders/shader.comp", "#define HEIGHT 2400", "#define HEIGHT 1600"]]}, {"patch": [["shaders/shader.comp", "const int M =128", "const int M =400"]]}]},
+ "default": {"O": "-O2", "MARCH": "", "GPU": "", "GROUP": "32", "READBACK": "plain"},
+ "dims": {
+  "O": {"stage": "build", "values": ["-O2", "-O3", "-Ofast"], "about": "optimisation level of the processor part", "topics": ["compiler"]},
+  "MARCH": {"stage": "build", "values": ["", "-march=x86-64-v3", "-march=native"], "about": "instruction set", "topics": ["simd", "compiler"]},
+  "GPU": {"stage": "run", "values": ["", "$gpus"], "about": "which graphics chip does the work; the program takes the first one it is offered", "topics": ["gpu", "device", "placement"]},
+  "GROUP": {"stage": "source", "values": ["8", "16", "32"], "about": "workgroup edge of the shader", "topics": ["gpu", "workgroup"], "edits": [["src/main.cpp", "const int WORKGROUP_SIZE = 32", "const int WORKGROUP_SIZE = {}"], ["shaders/shader.comp", "#define WORKGROUP_SIZE 32", "#define WORKGROUP_SIZE {}"]]},
+  "READBACK": {"stage": "source", "values": ["plain", "cached"], "about": "memory for the result: plain host memory is often not cached by the processor, so that reading it is slow", "topics": ["memory", "transfer", "gpu"], "map": {"plain": "VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)", "cached": "VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT)"}, "edits": [["src/main.cpp", "VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)", "{}"]]}
+ }
+}

@@ -22,7 +22,7 @@ LOCK = threading.Lock()
 def claim(worker):
     """One card for this worker, or None. Works across processes."""
     with LOCK, open(WORK/'.lock', 'a') as l:
-        fcntl.flock(l, fcntl.LOCK_EX); cs = every(); done = {c.id for c in cs if c.state['status'] == 'done'}
+        fcntl.flock(l, fcntl.LOCK_EX); cs = sorted(every(), key=lambda c: (int(c.meta.get('priority', 5)), c.id)); done = {c.id for c in cs if c.state['status'] == 'done'}
         for c in cs:
             st = c.state
             if c.worker not in ('any', worker) or not (paths.ROOT/c.test).exists() or any(n not in done for n in c.needs): continue
@@ -52,7 +52,7 @@ def check(c, code):
             g = paths.ROOT/'third_party/glslang/build/StandAlone/glslang'
             r = sandbox.run([g, '-V', '--target-env', 'vulkan1.3', '-I'+str(d/'native/shaders'), c.target, '-o', 'out.spv'], d, 60, ro=[g.parent])
             if not r.ok: return 'compile', 'Shader compiler errors:\n'+(r.out+r.err)[:2000]
-            r = sandbox.run(['python3', '-B', c.test, 'out.spv'], d, 120, env={'PYTHONPATH': str(d)}, ro=[paths.BUILD], gpu=True)
+            r = sandbox.run(['python3', '-B', c.test, 'out.spv'], d, 120, env={'PYTHONPATH': str(d), 'VIOUR_BUILD': str(paths.BUILD)}, ro=[paths.BUILD], gpu=True)
         if r.timed_out: return 'timeout', 'The test did not finish in time: there is an endless loop. Check that every round really ends or makes progress, also when nothing is dropped.'
         return ('pass', '') if r.ok else ('test', 'The test failed:\n'+hints.explain((r.out[-1500:]+r.err[-2200:]).strip() or f'exit code {r.code}', c.lang))
 def accept(c, code, worker):

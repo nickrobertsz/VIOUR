@@ -1,0 +1,20 @@
+{
+ "id": "c-ray", "name": "c-ray 1.1 (multithreaded ray tracer)", "language": "C", "source_url": "https://github.com/jtsiomb/c-ray/releases/tag/c-ray-1.1", "license": "GPL-2.0", "kind": "CPU renderer",
+ "match": {"files": ["c-ray-mt.c", "sphfract", "scene"], "contains": {"c-ray-mt.c": "simple multithreaded raytracing filter"}},
+ "sources": ["c-ray-mt.c"],
+ "build": [["{CC}", "{O}", "{MARCH}", "{MATH}", "{LTO}", "{EXTRA}", "-fgnu89-inline", "-Wno-implicit-function-declaration", "-o", "app", "c-ray-mt.c", "-lm", "-lpthread"]],
+ "run": ["./app", "-t", "{T}", "-s", "{size}", "-r", "{rays}", "-i", "{scene}", "-o", "out.ppm"],
+ "output": "out.ppm", "output_type": "image", "gpu": false,
+ "accept": {"min_psnr": 45.0, "max_large_differences": 0.0005, "max_mean_shift": 0.02},
+ "cases": {"tune": [{"size": "800x600", "rays": "2", "scene": "sphfract"}], "hidden": [{"size": "640x360", "rays": "3", "scene": "sphfract"}, {"size": "1280x960", "rays": "4", "scene": "scene"}]},
+ "default": {"CC": "gcc", "O": "-O3", "MARCH": "", "MATH": "-ffast-math", "LTO": "", "EXTRA": "", "T": "$threads"},
+ "dims": {
+  "CC": {"stage": "build", "values": ["gcc", "clang"], "about": "compiler", "topics": ["compiler"]},
+  "O": {"stage": "build", "values": ["-O2", "-O3", "-Ofast"], "about": "optimisation level", "topics": ["compiler"]},
+  "MARCH": {"stage": "build", "values": ["", "-march=x86-64-v3", "-march=native"], "about": "instruction set", "topics": ["simd", "compiler"]},
+  "MATH": {"stage": "build", "values": ["", "-ffast-math", "-fno-math-errno -fno-trapping-math"], "about": "floating-point rules", "topics": ["compiler", "math"]},
+  "LTO": {"stage": "build", "values": ["", "-flto"], "about": "link-time optimisation", "topics": ["compiler"]},
+  "EXTRA": {"stage": "build", "values": ["", "-funroll-loops", "-fno-plt -fomit-frame-pointer", "-mprefer-vector-width=512"], "about": "other compiler options", "topics": ["compiler", "simd"]},
+  "T": {"stage": "run", "values": ["1", "$cores", "$threads", "$threads*2", "$threads*8", "$threads*32"], "about": "number of threads; the program gives every thread one fixed block of lines, so more threads than processors also cuts the work into smaller blocks", "topics": ["threads", "scheduling"]}
+ }
+}

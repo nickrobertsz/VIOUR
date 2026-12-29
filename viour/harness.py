@@ -1,0 +1,133 @@
+"""The independent judge. It never sees who made a candidate or why, and nothing of a candidate reaches its criteria:
+ - reference pictures come from the untouched program, are stored read-only with their hashes, and the hashes are checked before each verdict
+ - every run is a new folder; the output must be made by this very run; the clock is the parent process of the program and signs its result with a number that the program never sees
+ - hidden cases (other sizes, other scenes) decide too, so that skipped work or stored answers are found
+ - the criteria come from the adapter, whose hash is fixed when the judge is set up
+Verdicts: ACCEPTED REJECTED INCONCLUSIVE FAILED TO BUILD FAILED TO EXECUTE UNSUPPORTED"""
+import hashlib, json, os, random, secrets, shlex, shutil, time
+from pathlib import Path
+from . import apps, paths, sandbox
+from .stats import bootstrap_ratio, verdict
+sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+SELF = {f: sha(Path(__file__).parent/f) for f in ('harness.py', 'stats.py', 'sandbox.py')}
+class Tampered(RuntimeError): pass
+class Harness:
+    def __init__(s, folder, adapter, facts, seed=1, on=None):
+        s.src = Path(folder).resolve(); s.a = adapter; s.f = facts; s.r = random.Random(seed); s.on = on or (lambda e: None); s.src_hash = apps.tree_hash(s.src); s.criteria = json.dumps({k: adapter[k] for k in ('accept', 'cases', 'output', 'output_type', 'run')}, sort_keys=True); s.id = hashlib.sha256((s.src_hash+s.criteria+json.dumps([facts['main_gpu'], facts['threads']])).encode()).hexdigest()[:16]
+        s.dir = paths.STATE/'harness'/adapter['id']/s.id; s.ref = s.dir/'ref'; s.builds = s.dir/'builds'; s.ref.mkdir(parents=True, exist_ok=True); s.builds.mkdir(exist_ok=True); s.default = apps.default(adapter, facts); s.cmp = {}; s.runs = 0
+    # ---- building
+    def key(s, c): return hashlib.sha256(json.dumps([{k: v for k, v in c['dims'].items() if s.a['dims'][k]['stage'] != 'run'}, c.get('files') or {}], sort_keys=True).encode()).hexdigest()[:16]
+    def fill(s, words, dims, case):
+        out = []
+        for w in words:
+            if w.startswith('$') or '=$' in w or w.startswith('-I$'):
+                k = w.split('$', 1)[1]; v = s.f.get(k)
+                if v is None: raise sandbox.Unavailable(f'{k} is not available on this machine')
+                out.append(w.split('$', 1)[0]+str(v)); continue
+            if w.startswith('{') and w.endswith('}') and w[1:-1] in dims: out += shlex.split(dims[w[1:-1]]); continue
+            out.append(w.format(**{**dims, **case}))
+        return out
+    def build(s, c, case=0, cases=None):
+        """A finished folder for the candidate (from the cache when it was built before). case: number in cases, because a hidden case can change constants of the source."""
+        cases = cases or s.a['cases']['tune']; cs = cases[case]; patch = cs.get('patch', []); k = s.key(c)+('-'+hashlib.sha256(json.dumps(patch).encode()).hexdigest()[:6] if patch else ''); d = s.builds/k
+        if (d/'.ok').exists(): return d, ''
+        if (d/'.failed').exists(): return None, (d/'.failed').read_text()
+        shutil.rmtree(d, ignore_errors=True); shutil.copytree(s.src, d, ignore=shutil.ignore_patterns('.git'), symlinks=False); (d/s.a['output']).unlink(missing_ok=True)
+        def fail(t): (d/'.failed').write_text(t[-3000:]); return None, t[-3000:]
+        for f, text in (c.get('files') or {}).items():
+            if f not in s.a['sources']: return fail(f'{f} is not a file that may be changed')
+            sandbox.inside(f, d).write_text(text)
+        for n, v in c['dims'].items():
+            dim = s.a['dims'][n]
+            if dim['stage'] == 'source' and v != s.default[n]:
+                for f, old, new in dim['edits']:
+                    t = (d/f).read_text()
+                    if old not in t: return fail(f'{n}={v} does not fit: "{old[:60]}" is not in {f}')
+                    (d/f).write_text(t.replace(old, new.replace('{}', dim.get('map', {}).get(v, v))))
+        for f, old, new in patch:
+            t = (d/f).read_text()
+            if old not in t: return fail(f'the check with other sizes cannot be built: "{old}" is no longer in {f}')
+            (d/f).write_text(t.replace(old, new))
+        ro = [Path(p).parent for p in [s.f.get('glslang')] if p and not p.startswith('/usr')]+[p for p in [s.f.get('vulkan_headers')] if p and not p.startswith('/usr')]
+        for step in s.a['build']:
+            r = sandbox.run(s.fill(step, c['dims'], cs), d, 180, 4000, ro=ro)
+            if not r.ok: return fail((r.err or r.out)[:3000] or 'the build took too long')
+        (d/'.ok').touch(); return d, ''
+    # ---- running
+    def once(s, c, case=0, cases=None, timeout=120):
+        """One run: {'ms', 'cpu_ms', 'rss_mb'} and the output's path, or {'error'}"""
+        cases = cases or s.a['cases']['tune']; d, why = s.build(c, case, cases)
+        if not d: return {'error': why, 'stage': 'build'}
+        out = d/s.a['output']; out.unlink(missing_ok=True); nonce = secrets.token_hex(16); env = {k: v for k, v in ((k, v.format(**c['dims'])) for k, v in s.a.get('env', {}).items()) if v}; s.runs += 1
+        r = sandbox.run([paths.BUILD/'viour-clock', *s.fill(s.a['run'], c['dims'], cases[case])], d, timeout, 6000, tasks=4096, ro=[paths.BUILD/'viour-clock'], env=env, gpu=s.a.get('gpu', False), stdin=nonce+'\n')
+        if not r.ok or out.is_symlink() or not out.exists(): return {'error': (r.err or r.out)[-800:] or ('it took too long' if r.timed_out else 'no output was written'), 'stage': 'run'}
+        line = [x for x in r.out.splitlines() if x.startswith(nonce+' ')]
+        if len(line) != 1: return {'error': 'the clock gave no result', 'stage': 'run'}
+        return {**json.loads(line[0][len(nonce)+1:]), 'out': out, 'hash': sha(out)}
+    def check(s, res, ref):
+        """Is the output right? Judged by the adapter's criteria, with a program of our own."""
+        k = (res['hash'], ref.name)
+        if k in s.cmp: return s.cmp[k]
+        h = sha(ref)
+        if h == res['hash']: v = {'ok': True, 'identical': True}
+        else:
+            r = sandbox.run([paths.BUILD/'viour-imgcmp', ref, res['out']], res['out'].parent, 60, ro=[paths.BUILD/'viour-imgcmp', ref])
+            try: j = json.loads(r.out)
+            except ValueError: j = {'error': r.err[:200] or 'the picture could not be read'}
+            a = s.a['accept']; ok = bool(j.get('same_size')) and 'error' not in j and j['psnr'] >= a['min_psnr'] and j['large_differences'] <= a['max_large_differences'] and abs(j['mean_shift']) <= a['max_mean_shift']; v = {'ok': ok, **j}
+        s.cmp[k] = v; return v
+    def verify_self(s):
+        for f, h in SELF.items():
+            if sha(Path(__file__).parent/f) != h: raise Tampered(f'{f} changed while judging')
+        if apps.tree_hash(s.src) != s.src_hash: raise Tampered('the original application changed')
+        m = json.loads((s.ref/'hashes.json').read_text())
+        for n, h in m.items():
+            if sha(s.ref/n) != h: raise Tampered(f'reference {n} changed')
+    def prepare(s):
+        """Reference outputs of the untouched program, for the tuning cases and the hidden ones."""
+        c = {'dims': dict(s.default)}
+        if (s.ref/'hashes.json').exists(): s.verify_self(); return
+        m = {}
+        for kind in ('tune', 'hidden'):
+            for i in range(len(s.a['cases'][kind])):
+                hs = set()
+                for _ in range(2):
+                    r = s.once(c, i, s.a['cases'][kind])
+                    if 'error' in r: raise RuntimeError(f"the original program does not work here ({r['stage']}): {r['error'][:600]}")
+                    hs.add(r['hash'])
+                n = f'{kind}{i}'+Path(s.a['output']).suffix; shutil.copy(r['out'], s.ref/n); os.chmod(s.ref/n, 0o400); m[n] = sha(s.ref/n)
+                if len(hs) > 1: raise RuntimeError('the original program gives other results in every run: it cannot be judged')
+        (s.ref/'hashes.json').write_text(json.dumps(m)); os.chmod(s.ref/'hashes.json', 0o400)
+    def ref_of(s, kind, i): return s.ref/(f'{kind}{i}'+Path(s.a['output']).suffix)
+    def measure(s, c, case=0):
+        """For the search: time of one correct run, or None and the reason."""
+        r = s.once(c, case)
+        if 'error' in r: return None, {'verdict': 'FAILED TO BUILD' if r['stage'] == 'build' else 'FAILED TO EXECUTE', 'why': r['error']}
+        q = s.check(r, s.ref_of('tune', case))
+        return (r['ms'], None) if q['ok'] else (None, {'verdict': 'REJECTED', 'why': 'wrong output', 'check': q})
+    def judge(s, c, base=None, pairs=9, min_gain=0.01, until=None):
+        """The authoritative verdict: all cases correct, then paired timing in random order against the base (the untouched program unless another one is given)."""
+        s.verify_self(); base = base or {'dims': dict(s.default)}; ev = {'checks': []}; bad = [k for k, v in c['dims'].items() if k not in s.a['dims'] or v not in apps.space(s.a, s.f)[k]]
+        if bad: return {'verdict': 'UNSUPPORTED', 'why': f'values that the adapter does not know: {bad}', **ev}
+        try:
+            for kind in ('tune', 'hidden'):
+                for i in range(len(s.a['cases'][kind])):
+                    r = s.once(c, i, s.a['cases'][kind])
+                    if 'error' in r: return {'verdict': 'FAILED TO BUILD' if r['stage'] == 'build' else 'FAILED TO EXECUTE', 'why': r['error'][:1500], 'case': f'{kind}{i}', **ev}
+                    q = s.check(r, s.ref_of(kind, i)); ev['checks'].append({'case': f'{kind}{i}', **q})
+                    if not q['ok']: return {'verdict': 'REJECTED', 'why': f'the output of case {kind}{i} is not right', **ev}
+            ps = []
+            for kind, i in [(k, i) for k in ('tune', 'hidden') for i in range(len(s.a['cases'][k]))]:
+                P = []
+                for n in range(pairs if kind == 'tune' else 5):
+                    o = [base, c]; f = s.r.random() < .5; v = [s.once(x, i, s.a['cases'][kind]) for x in (o[::-1] if f else o)]
+                    if any('error' in x for x in v): return {'verdict': 'FAILED TO EXECUTE', 'why': 'it failed in a repeated run', **ev}
+                    if not s.check(v[0 if f else 1], s.ref_of(kind, i))['ok']: return {'verdict': 'REJECTED', 'why': 'the output was wrong in a repeated run', **ev}
+                    P.append(tuple(x['ms'] for x in (v[::-1] if f else v)))
+                    if until and time.monotonic() > until and n >= 4: break
+                e, lo, hi = bootstrap_ratio(P); ps.append({'case': f'{kind}{i}', 'pairs': [[round(a, 2), round(b, 2)] for a, b in P], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': verdict(P, min_gain if kind == 'tune' else 0)})
+            s.verify_self(); ev['timing'] = ps; t = [p for p in ps if p['case'].startswith('tune')]; h = [p for p in ps if p['case'].startswith('hidden')]
+            if any(p['verdict'] == 'slower' for p in ps): return {'verdict': 'REJECTED', 'why': 'slower: '+', '.join(p['case'] for p in ps if p['verdict'] == 'slower'), **ev}
+            if all(p['verdict'] == 'faster' for p in t): return {'verdict': 'ACCEPTED', 'why': f"correct in all cases, time x{t[0]['ratio']} (95% {t[0]['low']} to {t[0]['high']})", 'speedup': round(1/t[0]['ratio'], 3), 'also_in_hidden': [p['verdict'] for p in h], **ev}
+            return {'verdict': 'INCONCLUSIVE', 'why': 'correct, but the difference is inside the uncertainty', **ev}
+        except sandbox.Unavailable as e: return {'verdict': 'UNSUPPORTED', 'why': str(e), **ev}

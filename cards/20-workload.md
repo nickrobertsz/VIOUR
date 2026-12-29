@@ -1,4 +1,5 @@
 ---
+priority: 1
 target: native/src/workload.h
 lang: cpp
 test: tests/cards/test_workload.cpp

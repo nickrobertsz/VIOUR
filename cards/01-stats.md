@@ -1,4 +1,5 @@
 ---
+priority: 0
 target: viour/stats.py
 lang: python
 test: tests/cards/test_stats.py

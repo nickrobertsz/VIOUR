@@ -1,0 +1,5 @@
+- `temperatures()` never inserts new keys, so it always returns `{}`. Replace `if key in out and out[key] < deg:` with `if key not in out or out[key] < deg:`.
+- Restrict temperature inputs to `temp*_input`. Replace `sorted(hwmon.iterdir())` with `sorted(hwmon.glob('temp*_input'))`.
+- `cpu_mhz()` uses the wrong directory. Change it to `root / 'sys' / 'devices' / 'system' / 'cpu'`.
+- CPU sorting attempts `int('cpu0')`, which raises `ValueError`. Use `cpu_dir.glob('cpu[0-9]*')`, filter with `p.name[3:].isdigit()`, and sort with `key=lambda p: int(p.name[3:])`.
+- `cpu_temperature()`, `energy_uj()`, and `power_w()` need no changes for the supplied tests.

@@ -28,7 +28,7 @@ class Worker:
             for line in r:
                 if not line.startswith(b'data:'): continue
                 d = line[5:].strip()
-                if d == b'[DONE]': break
+                if d == b'[DONE]': continue      # read to the end: leaving early crashes this llama-server build
                 j = json.loads(d); usage = j.get('usage') or usage; timings = j.get('timings') or timings
                 if j.get('error'): raise RuntimeError(str(j['error'])[:300])
                 for c in j.get('choices') or []:

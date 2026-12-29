@@ -5,7 +5,7 @@ from pathlib import Path
 from . import apps, engineer, events, paths, sandbox
 from .halving import halve
 from .harness import Harness
-from .stats import verdict
+from .pairs import decide, look
 class Cancelled(RuntimeError): pass
 class Search:
     def __init__(s, folder, app, facts, budget_s, led=None, profile=None, refs=(), worker=None, patches=False, seed=1, on=None, label='', spent=0.0, tag=None):
@@ -37,15 +37,15 @@ class Search:
     def note(s, ch, bad):
         if not s.led: return
         c = s.led.claim(f'{name(ch)} makes {s.app["id"]} faster here', 'hypothesis', author=s.why.get(ch, ('search', ''))[0], origin='search', mechanism=s.why.get(ch, ('', ''))[1], app=s.app['id'], app_hash=s.h.src_hash, hardware={'gpu': s.f['main_gpu'], 'threads': s.f['threads']}); e = s.led.experiment('candidate', {'change': ch}, bad); s.led.evidence(c, 'harness', {'FAILED TO BUILD': 'build_failed', 'FAILED TO EXECUTE': 'run_failed'}.get(bad['verdict'], 'incorrect'), e, data=bad)
-    def compare(s, a, b, least=3, most=7, share=None):
+    def compare(s, a, b, least=6, most=10, share=None):
         """Paired: is b faster than a?"""
         P = []; end = time.monotonic()+(share if share else 1e9)
         while len(P) < most and (len(P) < least or time.monotonic() < min(end, s.end)):
             o = [a, b]; f = s.r.random() < .5; v = [s.time_of(x) for x in (o[::-1] if f else o)]
             if None in v: return 'failed', P
             P.append(tuple(v[::-1] if f else v))
-            if len(P) >= 3 and verdict(P) != 'inconclusive': break
-        return verdict(P), P
+            if look(len(P)) and decide(P) != 'inconclusive': break
+        return decide(P), P
     def pool(s):
         sp = apps.space(s.app, s.f); singles = [((k, v),) for k, vs in sp.items() for v in vs if v != s.base['dims'][k]]; first = []; sug = []
         if s.profile:

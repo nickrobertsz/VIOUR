@@ -91,13 +91,14 @@ def fiveway(spec, on, box, i):
         for _ in range(spec.get('finals', 9)):
             for k in o.sample(sorted(cand), len(cand)): v = h.once(cand[k]); t[k].append(v['ms'] if 'ms' in v else None)
     # the hidden cases are judged in each run already; here one number for each way
-    from .stats import bootstrap_ratio, verdict
+    from .pairs import decide
+    from .stats import bootstrap_ratio
     fin = {k: [x for x in v if x] for k, v in t.items()}; ways = {}
     for k in 'BCDE':
-        P = [(a_, b) for m in fin if m[0] == k and len(m) > 1 for a_, b in zip(t['A'], t[m]) if a_ and b]; e, lo, hi = bootstrap_ratio(P); ways[k] = {'about': WAYS[k], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': verdict(P), 'runs': [x for x in done['runs'] if x['way'] == k], 'median_ms': round(statistics.median([b for _, b in P]), 2)}
+        P = [(a_, b) for m in fin if m[0] == k and len(m) > 1 for a_, b in zip(t['A'], t[m]) if a_ and b]; e, lo, hi = bootstrap_ratio(P); ways[k] = {'about': WAYS[k], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': decide(P), 'runs': [x for x in done['runs'] if x['way'] == k], 'median_ms': round(statistics.median([b for _, b in P]), 2)}
     pair = {}
     for x, y in (('B', 'C'), ('B', 'D'), ('C', 'E'), ('D', 'E')):
-        P = [(p, q_) for r in range(n) for p, q_ in zip(t.get(f'{x}{r}', []), t.get(f'{y}{r}', [])) if p and q_]; e, lo, hi = bootstrap_ratio(P); pair[f'{y} against {x}'] = {'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': verdict(P)}
+        P = [(p, q_) for r in range(n) for p, q_ in zip(t.get(f'{x}{r}', []), t.get(f'{y}{r}', [])) if p and q_]; e, lo, hi = bootstrap_ratio(P); pair[f'{y} against {x}'] = {'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': decide(P)}
     res = {'app': a['id'], 'budget_s': T, 'rounds': n, 'A': {'about': WAYS['A'], 'median_ms': round(statistics.median(fin['A']), 2)}, 'ways': ways, 'comparisons': pair, 'references': R, 'reference_seconds': done['ref_seconds'], 'profile_seconds': prof['seconds'], 'contaminated': q['contaminated'], 'at': time.time()}
     d = paths.STATE/'results'/a['id']; d.mkdir(parents=True, exist_ok=True); (d/f'{i}.fiveway.json').write_text(json.dumps(res, indent=1)); return res
 KINDS = {'characterize': characterise, 'optimize': optimise, 'fiveway': fiveway, 'analyse': analyse}

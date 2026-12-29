@@ -7,9 +7,10 @@ Verdicts: ACCEPTED REJECTED INCONCLUSIVE FAILED TO BUILD FAILED TO EXECUTE UNSUP
 import hashlib, json, os, random, secrets, shlex, shutil, time
 from pathlib import Path
 from . import apps, paths, sandbox
-from .stats import bootstrap_ratio, verdict
+from .pairs import decide, need
+from .stats import bootstrap_ratio
 sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
-SELF = {f: sha(Path(__file__).parent/f) for f in ('harness.py', 'stats.py', 'sandbox.py')}
+SELF = {f: sha(Path(__file__).parent/f) for f in ('harness.py', 'stats.py', 'pairs.py', 'sandbox.py')}
 class Tampered(RuntimeError): pass
 class Harness:
     def __init__(s, folder, adapter, facts, seed=1, on=None):
@@ -105,7 +106,7 @@ class Harness:
         if 'error' in r: return None, {'verdict': 'FAILED TO BUILD' if r['stage'] == 'build' else 'FAILED TO EXECUTE', 'why': r['error']}
         q = s.check(r, s.ref_of('tune', case))
         return (r['ms'], None) if q['ok'] else (None, {'verdict': 'REJECTED', 'why': 'wrong output', 'check': q})
-    def judge(s, c, base=None, pairs=9, min_gain=0.01, until=None):
+    def judge(s, c, base=None, pairs=10, min_gain=0.01, until=None):
         """The authoritative verdict: all cases correct, then paired timing in random order against the base (the untouched program unless another one is given)."""
         s.verify_self(); base = base or {'dims': dict(s.default)}; ev = {'checks': []}; bad = [k for k, v in c['dims'].items() if k not in s.a['dims'] or v not in apps.space(s.a, s.f)[k]]
         if bad: return {'verdict': 'UNSUPPORTED', 'why': f'values that the adapter does not know: {bad}', **ev}
@@ -119,13 +120,13 @@ class Harness:
             ps = []
             for kind, i in [(k, i) for k in ('tune', 'hidden') for i in range(len(s.a['cases'][k]))]:
                 P = []
-                for n in range(pairs if kind == 'tune' else 5):
+                for n in range(pairs if kind == 'tune' else 6):
                     o = [base, c]; f = s.r.random() < .5; v = [s.once(x, i, s.a['cases'][kind]) for x in (o[::-1] if f else o)]
                     if any('error' in x for x in v): return {'verdict': 'FAILED TO EXECUTE', 'why': 'it failed in a repeated run', **ev}
                     if not s.check(v[0 if f else 1], s.ref_of(kind, i))['ok']: return {'verdict': 'REJECTED', 'why': 'the output was wrong in a repeated run', **ev}
                     P.append(tuple(x['ms'] for x in (v[::-1] if f else v)))
-                    if until and time.monotonic() > until and n >= 4: break
-                e, lo, hi = bootstrap_ratio(P); ps.append({'case': f'{kind}{i}', 'pairs': [[round(a, 2), round(b, 2)] for a, b in P], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': verdict(P, min_gain if kind == 'tune' else 0)})
+                    if until and time.monotonic() > until and n+1 >= 6: break
+                e, lo, hi = bootstrap_ratio(P); ps.append({'case': f'{kind}{i}', 'pairs': [[round(a, 2), round(b, 2)] for a, b in P], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': decide(P, min_gain if kind == 'tune' else 0)})
             s.verify_self(); ev['timing'] = ps; t = [p for p in ps if p['case'].startswith('tune')]; h = [p for p in ps if p['case'].startswith('hidden')]
             if any(p['verdict'] == 'slower' for p in ps): return {'verdict': 'REJECTED', 'why': 'slower: '+', '.join(p['case'] for p in ps if p['verdict'] == 'slower'), **ev}
             if all(p['verdict'] == 'faster' for p in t): return {'verdict': 'ACCEPTED', 'why': f"correct in all cases, time x{t[0]['ratio']} (95% {t[0]['low']} to {t[0]['high']})", 'speedup': round(1/t[0]['ratio'], 3), 'also_in_hidden': [p['verdict'] for p in h], **ev}

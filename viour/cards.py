@@ -52,7 +52,7 @@ def check(c, code):
             r = sandbox.run(['g++', '-std=c++20', '-O2', '-g', '-Wall', '-Wextra', '-Werror', '-Wno-misleading-indentation', '-fmax-errors=5', *(['-fsanitize=address,undefined', '-fno-sanitize-recover=all'] if c.meta.get('sanitize', 'yes') == 'yes' else []), '-pthread', '-I', 'native/src', '-I', 'native/include', c.test, '-o', 'test.bin'], d, 120, mem_mb=3000)
             if not r.ok: return 'compile', 'Compiler errors:\n'+hints.explain(r.err[:2500])
             r = sandbox.run(['./test.bin'], d, 90, mem_mb=6000 if 'sanitize' in c.meta else 3000, gpu=c.gpu)
-        elif c.lang == 'python': (d/'viour/__init__.py').parent.mkdir(exist_ok=True); (d/'viour/__init__.py').touch(); r = sandbox.run(['python3', '-B', c.test], d, 30, env={'PYTHONPATH': str(d)})
+        elif c.lang == 'python': (d/'viour/__init__.py').parent.mkdir(exist_ok=True); (d/'viour/__init__.py').touch(); shutil.copy(paths.ROOT/'tests/cards/run_test.py', d/'run_test.py'); r = sandbox.run(['python3', '-B', 'run_test.py', c.test], d, 30, env={'PYTHONPATH': str(d)})
         elif c.lang == 'js': r = sandbox.run(['node', c.test], d, 30)
         else:
             g = paths.ROOT/'third_party/glslang/build/StandAlone/glslang'

@@ -1,3 +1,4 @@
+import math
 import statistics
 
 
@@ -19,7 +20,7 @@ def classify(offset, frame_ms, input_kind):
     if input_kind == 'previous':
         if offset >= 0:
             return {'legal': True, 'stale_frames': 0}
-        return {'legal': True, 'stale_frames': (-offset + frame_ms - 1) // frame_ms}
+        return {'legal': True, 'stale_frames': math.ceil(-offset / frame_ms)}
     if input_kind == 'predicted':
         return {'legal': True, 'stale_frames': 0}
     if input_kind == 'independent':
@@ -55,4 +56,3 @@ def best(summary_rows, max_missed=0.0):
         return None
     best_row = min(candidates, key=lambda r: (r['median_ms'], abs(r['offset'])))
     return best_row
-

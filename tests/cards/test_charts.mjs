@@ -1,0 +1,15 @@
+import { esc, fmt, ticks, line, bars } from '../../ui/charts.mjs';
+const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error(`${m}: got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); process.exit(1); } };
+const ok = (c, m) => { if (!c) { console.error('not true: ' + m); process.exit(1); } };
+const count = (s, t) => s.split(t).length - 1;
+eq(esc('<a href="x">&'), '&lt;a href=&quot;x&quot;&gt;&amp;', 'esc'); eq(esc(5), '5', 'esc of a number');
+eq([0, 2.5, 3, 100, 12000, 1234567, 0.1234, 99.99, -2.5, null, NaN].map(fmt), ['0', '2.5', '3', '100', '12K', '1.2M', '0.123', '99.99', '-2.5', '–', '–'], 'fmt');
+eq(ticks(0, 100), [0, 20, 40, 60, 80, 100], 'ticks 0..100'); eq(ticks(0, 1), [0, 0.2, 0.4, 0.6, 0.8, 1], 'ticks 0..1'); eq(ticks(3, 3), [3], 'ticks without a range'); eq(ticks(-16, 8), [-15, -10, -5, 0, 5], 'ticks with negative values'); eq(ticks(0, 0.3), [0, 0.1, 0.2, 0.3], 'ticks 0..0.3');
+const e = line({ series: [{ name: 'a', points: [] }] }); ok(e.includes('No measurements yet') && e.startsWith('<svg') && e.includes('class="chart"'), 'empty line chart'); ok(bars({ rows: [] }).includes('No measurements yet'), 'empty bars');
+const l = line({ series: [{ name: 'A<b>', points: [[2, 4], [0, 0], [1, 1]] }, { name: 'B', points: [[0, 3], [2, 2]] }], xLabel: 'share', yLabel: 'ms', zero: true, mark: { y: 5, name: 'limit' } });
+ok(l.startsWith('<svg') && l.trim().endsWith('</svg>'), 'one svg'); ok(l.includes('viewBox="0 0 640 280"') && l.includes('aria-label="ms by share"'), 'root of the line chart'); eq(count(l, '<circle'), 5, 'dots'); eq(count(l, 'class="line s1"'), 1, 'line 1'); eq(count(l, 'class="line s2"'), 1, 'line 2'); ok(!l.includes('A<b>') && l.includes('A&lt;b&gt;'), 'names are escaped'); ok(l.includes('class="ref"') && l.includes('limit'), 'reference line'); ok(!/NaN|undefined|Infinity/.test(l), 'no broken numbers');
+const d = l.match(/class="line s1"[^>]* d="([^"]+)"/) || l.match(/d="([^"]+)"[^>]*class="line s1"/); ok(d, 'path of line 1'); const xy = d[1].match(/-?\d+\.\d/g).map(Number); eq(xy.length, 6, 'three points'); eq([xy[0], xy[1], xy[2], xy[4]], [56, 236, 340, 624], 'sorted by x and inside the margins'); ok(xy[1] > xy[3] && xy[3] > xy[5] && xy[5] >= 16, 'larger values are higher');
+const one = line({ series: [{ name: 'a', points: [[5, 7]] }] }); ok(!/NaN|Infinity/.test(one), 'a single point');
+const b = bars({ rows: [{ name: 'x&y', value: 10, low: 8, high: 12 }, { name: 'n', value: null, note: 'unsupported' }, { name: 'm', value: null }, { name: 'z', value: 0 }], unit: ' ms' });
+ok(b.includes('x&amp;y') && b.includes('10 ms') && b.includes('unsupported') && b.includes('not measured') && b.includes('0 ms'), 'texts of the bars'); eq(count(b, 'class="bar"'), 2, 'only measured rows have a bar'); eq(count(b, 'class="err"'), 1, 'one interval'); ok(b.includes('viewBox="0 0 640 120"'), 'height of the bars'); ok(!/NaN|undefined|Infinity/.test(b), 'no broken numbers in the bars');
+console.log('ok');

@@ -6,6 +6,7 @@ from . import dory, events, hints, paths, policy, sandbox
 CARDS = paths.ROOT/'cards'; WORK = paths.STATE/'cards'; GUIDE = paths.ROOT/'cards/guidance'; TRIES = 5
 RULES = {'cpp': 'You write one C++20 header. Start with #pragma once, include every standard header you use, put all code in namespace viour, mark free functions inline. No exceptions, no global mutable state, only the standard library unless the card shows more. It must compile with -Wall -Wextra -Werror. Return ONLY the complete header in one ```cpp block.',
  'python': 'You write one Python 3.10+ module with only the standard library. No prints, no code that runs on import. Return ONLY the complete module in one ```python block.',
+ 'js': 'You write one JavaScript ES module for the browser. No libraries, no imports, no global state, short plain code. Return ONLY the complete module in one ```js block.',
  'glsl': 'You write one GLSL compute shader for Vulkan 1.3 (#version 460). Return ONLY the complete shader in one ```glsl block.'}
 class Card:
     def __init__(s, f):
@@ -48,6 +49,7 @@ def check(c, code):
             if not r.ok: return 'compile', 'Compiler errors:\n'+hints.explain(r.err[:2500])
             r = sandbox.run(['./test.bin'], d, 90, mem_mb=6000 if 'sanitize' in c.meta else 3000, gpu=c.gpu)
         elif c.lang == 'python': (d/'viour/__init__.py').parent.mkdir(exist_ok=True); (d/'viour/__init__.py').touch(); r = sandbox.run(['python3', '-B', c.test], d, 30, env={'PYTHONPATH': str(d)})
+        elif c.lang == 'js': r = sandbox.run(['node', c.test], d, 30)
         else:
             g = paths.ROOT/'third_party/glslang/build/StandAlone/glslang'
             r = sandbox.run([g, '-V', '--target-env', 'vulkan1.3', '-I'+str(d/'native/shaders'), c.target, '-o', 'out.spv'], d, 60, ro=[g.parent])

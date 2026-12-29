@@ -9,7 +9,12 @@ from .stats import verdict
 class Cancelled(RuntimeError): pass
 class Search:
     def __init__(s, folder, app, facts, budget_s, led=None, profile=None, refs=(), worker=None, patches=False, seed=1, on=None, label='', spent=0.0, tag=None):
-        s.app = app; s.f = facts; s.t0 = time.monotonic()-spent; s.end = s.t0+budget_s; s.budget = budget_s; s.led = led; s.profile = profile; s.refs = list(refs); s.worker = worker; s.patches = patches; s.r = random.Random(seed); s.label = label; s.on = on or (lambda e: None); s.cancel = False; s.h = Harness(folder, app, facts, seed); s.base = {'dims': dict(s.h.default)}; s.tried = {}; s.samples = {}; s.why = {}; s.folder = folder; s.best_at = []; s.tag = tag; s.files = {}
+        s.app = app; s.f = facts; s.t0 = time.monotonic()-spent; s.end = s.t0+budget_s; s.budget = budget_s; s.led = led; s.profile = profile; s.refs = list(refs); s.worker = worker; s.patches = patches; s.r = random.Random(seed); s.label = label; s.on = on or (lambda e: None); s.cancel = False; s.h = Harness(folder, app, facts, seed); s.base = {'dims': dict(s.h.default)}; s.tried = {}; s.samples = {}; s.why = {}; s.folder = folder; s.best_at = []; s.tag = tag or time.strftime('%Y%m%d-%H%M%S'); s.files = {}; s.ck = paths.STATE/'results'/app['id']/s.tag/'checkpoint.json'; s.resumed = 0
+        if s.ck.exists():        # an interrupted search goes on: what is measured stays measured, the time used counts
+            j = json.loads(s.ck.read_text())
+            if j['src'] == s.h.src_hash and j['budget'] == budget_s: s.samples = j['samples']; s.tried = j['tried']; s.files = j['files']; s.best_at = [tuple(x) for x in j['best_at']]; s.t0 -= j['used']; s.end = s.t0+s.budget; s.resumed = sum(map(len, s.samples.values())); events.emit('search.resumed', app=app['id'], samples=s.resumed, used=round(j['used'], 1))
+    def save(s):
+        s.ck.parent.mkdir(parents=True, exist_ok=True); t = s.ck.with_suffix('.tmp'); t.write_text(json.dumps({'src': s.h.src_hash, 'budget': s.budget, 'samples': s.samples, 'tried': s.tried, 'files': s.files, 'best_at': s.best_at, 'used': time.monotonic()-s.t0})); t.replace(s.ck)
     def left(s): return s.end-time.monotonic()
     def tick(s):
         while sandbox.PAUSE.exists() and not s.cancel: time.sleep(.3)
@@ -28,7 +33,7 @@ class Search:
             return None
         s.samples.setdefault(n, []).append(ms); s.on({'candidate': n, 'ms': ms, 'left': s.left()}); m = statistics.median(s.samples[n]); b = s.samples.get(name(()))
         if b and (not s.best_at or m < s.best_at[-1][1]): s.best_at.append((round(time.monotonic()-s.t0, 1), round(m, 3), n))
-        return ms
+        s.save(); return ms
     def note(s, ch, bad):
         if not s.led: return
         c = s.led.claim(f'{name(ch)} makes {s.app["id"]} faster here', 'hypothesis', author=s.why.get(ch, ('search', ''))[0], origin='search', mechanism=s.why.get(ch, ('', ''))[1], app=s.app['id'], app_hash=s.h.src_hash, hardware={'gpu': s.f['main_gpu'], 'threads': s.f['threads']}); e = s.led.experiment('candidate', {'change': ch}, bad); s.led.evidence(c, 'harness', {'FAILED TO BUILD': 'build_failed', 'FAILED TO EXECUTE': 'run_failed'}.get(bad['verdict'], 'incorrect'), e, data=bad)
@@ -59,14 +64,16 @@ class Search:
         rest = [c for c in singles if c not in first]; s.r.shuffle(rest); s.suggested = [name(c) for c in first]; return first, rest
     def run(s):
         s.on({'step': 'reference outputs of the original'}); s.h.prepare(); s.on({'step': 'baseline'})
-        for _ in range(3): s.time_of(())
+        for _ in range(3-len(s.samples.get(name(()), []))): s.time_of(())
         first, rest = s.pool(); by = {}; base = lambda: statistics.median(s.samples[name(())])
-        if s.patches and s.worker: s.on({'step': 'source changes by '+s.worker.name}); engineer.patches(s, share=.4); rest = [(('PATCH', p),) for p in s.files]+rest
+        if s.files: rest = [(('PATCH', p),) for p in s.files]+rest
+        elif s.patches and s.worker: s.on({'step': 'source changes by '+s.worker.name}); engineer.patches(s, share=.4); rest = [(('PATCH', p),) for p in s.files]+rest
         s.on({'step': 'single changes', 'candidates': len(first)+len(rest)}); t1 = s.left()*.45; stop = time.monotonic()+t1; alive = []
         for c in first+rest:
             if time.monotonic() > stop and alive: break
-            by[name(c)] = c; ms = s.time_of(c)
-            if ms is not None: alive.append(c)
+            by[name(c)] = c
+            if name(c) in s.tried: continue
+            if name(c) in s.samples or s.time_of(c) is not None: alive.append(c)
         s.untested = [name(c) for c in first+rest if name(c) not in by]; s.time_of(())
         good = [c for c in alive if statistics.median(s.samples[name(c)]) < base()*1.03]; s.on({'step': 'closer look', 'candidates': len(good)})
         if len(good) > 1:
@@ -86,7 +93,7 @@ class Search:
             less = tuple(x for x in best if x != k); v, P = s.compare(less, best); kept.append({'change': f'{k[0]}={k[1]}', 'still_helps': v == 'faster', 'verdict': v, 'pairs': len(P)})
             if v != 'faster' and v != 'failed': best = less
         s.on({'step': 'independent judge', 'candidate': name(best)}); j = s.h.judge(s.cand(best), until=max(s.end, time.monotonic()+2)) if best else {'verdict': 'INCONCLUSIVE', 'why': 'nothing was found that beats the original'}
-        r = {'app': s.app['id'], 'label': s.label, 'budget_s': s.budget, 'used_s': round(time.monotonic()-s.t0, 1), 'best': [list(x) for x in best], 'best_name': name(best), 'judgement': j, 'ablation': kept, 'base_ms': round(base(), 3), 'runs': s.h.runs, 'tested': {k: {'ms': round(statistics.median(v), 3), 'n': len(v)} for k, v in s.samples.items()}, 'failed': s.tried, 'untested': s.untested, 'suggested': s.suggested, 'progress': s.best_at, 'reasons': {name(k): v for k, v in s.why.items()}, 'patches': getattr(s, 'patch_log', []), 'src_hash': s.h.src_hash}
+        r = {'app': s.app['id'], 'label': s.label, 'budget_s': s.budget, 'used_s': round(time.monotonic()-s.t0, 1), 'best': [list(x) for x in best], 'best_name': name(best), 'judgement': j, 'ablation': kept, 'base_ms': round(base(), 3), 'runs': s.h.runs, 'tested': {k: {'ms': round(statistics.median(v), 3), 'n': len(v)} for k, v in s.samples.items()}, 'failed': s.tried, 'untested': s.untested, 'suggested': s.suggested, 'progress': s.best_at, 'reasons': {name(k): v for k, v in s.why.items()}, 'patches': getattr(s, 'patch_log', []), 'src_hash': s.h.src_hash, 'original': str(s.h.src), 'resumed_samples': s.resumed, 'at': time.time()}
         s.record(r, best); return r
     def record(s, r, best):
         if s.led:
@@ -97,10 +104,10 @@ class Search:
                     n = name(((x['setting'], x['value']),)); v = s.samples.get(n)
                     if x.get('claim') and v:
                         b = statistics.median(s.samples[name(())]); q = statistics.median(v)/b; keep = [x['setting'], x['value']] in r['best'] and r['judgement']['verdict'] == 'ACCEPTED'; s.led.evidence(x['claim'], 'harness', 'supports' if keep else 'no_gain' if q > .99 else 'inconclusive', s.led.experiment('suggestion', {'change': n}, {'ratio': q, 'n': len(v)}), data={'ratio': round(q, 4)})
-        out = paths.STATE/'results'/s.app['id']/(s.tag or time.strftime('%Y%m%d-%H%M%S')); out.mkdir(parents=True, exist_ok=True); (out/'result.json').write_text(json.dumps(r, indent=1)); r['folder'] = str(out)
+        out = s.ck.parent; out.mkdir(parents=True, exist_ok=True); (out/'result.json').write_text(json.dumps(r, indent=1)); r['folder'] = str(out)
         if r['judgement']['verdict'] == 'ACCEPTED':
             c = s.cand(best); d, _ = s.h.build(c); shutil.rmtree(out/'optimized', ignore_errors=True); shutil.copytree(d, out/'optimized', ignore=shutil.ignore_patterns('.ok')); (out/'candidate.json').write_text(json.dumps(c, indent=1))
-        (out/'result.json').write_text(json.dumps(r, indent=1))
+        (out/'result.json').write_text(json.dumps(r, indent=1)); s.ck.unlink(missing_ok=True)
 def name(ch): return ' + '.join(f'{k}={v or "(none)"}' for k, v in ch) or 'original'
 def join(a, b):
     d = dict(x for x in a if x[0] != 'PATCH'); p = [x for x in a if x[0] == 'PATCH']

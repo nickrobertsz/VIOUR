@@ -1,3 +1,8 @@
-classify_mt of your last answer is right except one thing: call threads_vec.clear() after the first join, before you start the second group of threads.
-classify is wrong: it needs two positions: size_t one = 0, other = count; for pred != 0: index[one++] = i; else: index[other++] = i;
-Include <cstdint>, <vector>, <thread>. Never capture pred by value.
+- `classify` writes into an empty `index` before resizing it, causing the reported runtime error. Move `index.resize(n)` before any writes.
+- Both output positions start at zero, so they overwrite each other.
+- First pass: count nonzero predicates into `count`. Second pass: initialize `one = 0`, `other = count`, then write `index[pred[i] != 0 ? one++ : other++] = i`.
+- `classify_mt` incorrectly uses output offsets as input boundaries and never writes zero-predicate indices.
+- Each writer must scan its original input range `[n * tt / t, n * (tt + 1) / t)`.
+- Initialize its local positions with `one = start_pos[tt]` and `other = total + n * tt / t - one`.
+- Use the same two-position write as in `classify`, capturing shared vectors by reference and thread-specific values by value.
+- Replace `std::vector<std::atomic<size_t>>` with `std::vector<size_t>` and remove `.load()`. Each counter has one writer, and joining ensures visibility.

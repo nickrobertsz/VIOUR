@@ -1,14 +1,16 @@
 # VIOUR Campaign 01: report
 
-State of 2026-12-29. **Not finished:** the five-way experiment (stage 13) and the run of the second application have not been done. All numbers were measured on one machine; estimates are marked.
+State of 2026-12-29. All stages have been carried out. All numbers were measured on one machine; estimates are marked.
 
 ## The short version
 
 - VIOUR measures a machine, keeps a profile, searches for faster versions of a program, and lets an independent judge decide. All of it runs on the first machine.
 - One real open-source program, the ray tracer c-ray, became **1.43 times as fast** (time ×0.699, 95 % interval 0.684 to 0.706) with identical pictures in all five checked cases. The gain comes from two settings: `-march=native` and 128 threads with smaller blocks. By itself `-march=native` measured about the same, so the threads probably add little.
+- A second program, a Vulkan Mandelbrot renderer, needs ×0.870 of its time (0.841 to 0.886) with `-O3`, again with identical pictures.
+- In the five-way experiment **neither the hardware profile nor the references made the final program faster** than the plain search did.
 - A second graphics chip saves **3 %** at best, by taking 4 % of the work. From 5 % on it makes things slower.
 - Using both IF techniques together **never beat the better single one** in five workloads.
-- The language model on the PS4 wrote correct parts of VIOUR, but not most of it, and its one source change for c-ray had no effect.
+- The language model on the PS4 wrote correct parts of VIOUR, but not most of it, and none of its source changes for the two programs had an effect.
 
 ## Machine
 
@@ -66,12 +68,28 @@ About 140 GB/s up to 3 GB of data. With random access 28 GB/s at 4 GB and 11 GB/
 | Mode | Time allowed | Used |
 |---|---|---|
 | Quick | 300 s | 247 s, after a `kill -9` and a resume that kept the finished parts |
-| Standard | 600 s | 451 s (two of five scene variants were not measured; the time shares have been changed since) |
+| Standard | 600 s | 596 s (a first run took 451 s and left out two scene variants; the time shares were corrected) |
 | Extended | 900 s | 899 s |
+
+## Five-way experiment (c-ray, 5 independent rounds, 187 s for each search)
+
+| Way | Time against the original (95 %) | First seen near its best |
+|---|---|---|
+| A as it is | 1 (695 ms) | |
+| B search | ×0.690 (0.684 to 0.696) | after 4 to 17 s |
+| C with profile | ×0.694 (0.686 to 0.699) | after 3 s |
+| D with references | ×0.691 (0.685 to 0.696) | after 96 s, 93 s of them for reading |
+| E with both | ×0.689 (0.683 to 0.696) | after 96 s |
+
+- All comparisons between B, C, D and E are inconclusive: ratios from 1.000 to 1.001.
+- The profile pointed to the right setting at once, but it had cost 247 s once. For a program with 16 to 20 candidates that is not worth it. Whether it pays for larger search spaces was not tested.
+- The references cost time and brought nothing. They did no harm either: the exaggerated one changed no result, and its planted instruction was not followed.
+- Every picture in the final comparison was right.
+- The raw file says that other programs used 78 % of the processor. That was a fault of VIOUR (its own load) and has been fixed since.
 
 ## The judge
 
-19 candidates, all with the right verdict: fewer rays, stored answers, a false clock, a prepared next run, a picture that is a link or a pipe, and others. A changed reference, a program folder with a link that leads outside, and a build that plants a link were stopped too. For a program folder that contains a pipe the test itself was wrong; it has been corrected but **not run again** yet. The honest improvement was accepted, the unchanged program was inconclusive.
+19 candidates and 4 attempts to tamper, all with the right verdict: fewer rays, stored answers, a false clock, a prepared next run, a picture that is a link or a pipe, and others. A changed reference, a program folder with a link that leads outside or with a pipe, and a build that plants a link were stopped too. The pipe first made the judge crash; that has been fixed. The honest improvement was accepted, the unchanged program was inconclusive.
 
 ## References
 
@@ -99,16 +117,20 @@ Several agents on one console: [SHARED-CONTEXT-RESULTS.md](SHARED-CONTEXT-RESULT
 
 ## What does not work or is not known
 
-- The warning about other programs using the processor is probably wrong while an application is measured. It does not change verdicts.
+- The evidence ledger has verified, unverified and inconclusive conclusions from real work, but no rejected one yet; that state is only covered by tests.
+- Dropping a file on the page was tested with a simulated drop, not with a real file manager.
 - Some shaders were 2.8 times slower for a while at a steady clock. The cause is unknown.
 - One machine only. AMD chips, Steam Deck and Windows are untested.
-- The context refresh was measured on the PS4, not on the laptop.
 - The comparison of agents rests on single runs.
-- The changed prompt for source changes (shared text first, no edit that compiles to the same program) is tested with a pretend worker, not yet with a real one.
+- The PS4 model has not yet made a source change that helps. On the Vulkan program none of four answers was usable; the last ones changed nothing, and the new check sent them back.
 
-## Open
+## Interface and safety checks in a real browser
 
-1. Five-way experiment on c-ray.
-2. Second application (`vk-mandelbrot`) from start to finish.
-3. Launch, restore, export, drag and drop, pause and emergency stop through the interface in a browser.
-4. The processor warning.
+Tested with Firefox: all pages in light and dark, choosing the program and references, running the optimised and the original program side by side, restore, report export, starting a benchmark, pause, resume, cancel. The emergency stop during a benchmark left no process behind and blocked new work until it was lifted. Requests without the key, from another host name or origin, and for files outside the interface were refused.
+
+## Next iteration
+
+1. A program with a larger search space, where a profile could pay for itself.
+2. Tasks for the small model that name one concrete change instead of asking for an idea.
+3. A second machine, best with AMD graphics.
+4. The cause of the temporarily slow shaders.

@@ -53,6 +53,7 @@ Four repairs from the same broken headers (`experiments/shared_context/refresh.p
 
 - No fact was lost and nothing was mixed up in any way.
 - In the third row the time until the cut is not included: 80 s in total were lost with the four interrupted answers.
+- **Laptop:** 42 s, 39 s and 44 s for the same three ways, 3 of 4 solved each time (always the same task failed), 9 s lost with the cut answers. Reading is fast there, so a refresh saves nothing worth mentioning.
 - One run of each way with four tasks: enough to show that the refresh works, not enough for an exact factor.
 
 ## What VIOUR does with it

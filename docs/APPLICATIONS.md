@@ -29,7 +29,7 @@ Commands of an adapter are run as they are. Read an adapter from somebody else b
 4. All known cases, the hidden ones and two drawn at random must be right.
 5. Then pairs of original and candidate run in random order. The gain must be larger than the uncertainty in the known case and in the cases drawn at random, and no case may become more than 10 % slower. A program that stores the right answer of the known case therefore gets INCONCLUSIVE.
 
-Verdicts: ACCEPTED, REJECTED, INCONCLUSIVE, FAILED TO BUILD, FAILED TO EXECUTE, UNSUPPORTED. `tests/test_harness.py` tries 18 cheating, broken or useless candidates, one honest improvement, a changed reference and folders with links or pipes that lead outside.
+Verdicts: ACCEPTED, REJECTED, INCONCLUSIVE, FAILED TO BUILD, FAILED TO EXECUTE, UNSUPPORTED. `tests/test_harness.py` tries 18 cheating, broken or useless candidates, one honest improvement, a changed reference, and folders with links or pipes in them.
 
 ## Changes written by a language model
 

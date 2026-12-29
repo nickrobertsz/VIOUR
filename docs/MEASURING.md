@@ -18,7 +18,7 @@
 | A second graphics chip seemed to save 44 %, more than a helper that costs nothing could | The main chip lowered its clock while it rested between samples: the same job took 14 to 100 ms | A small fixed job before and after each sample shows the clock. Unsteady samples are repeated, pairs at different clocks thrown away |
 | Some IF strategies were 2.8 times slower for a while, at a steady clock | Not known. It touched single shaders and went away with time or a new process | Values come from separately started processes. Where they differ, a third decides, and the value is listed as unstable |
 | Reading memory was slower than copying it | Two kernels ignored their number of threads | The tests count the threads that are really created |
-| "Another program used 37 % of the processor" while an application was measured, although the machine was idle afterwards | Not settled. VIOUR probably misses time of its own short-lived runs | The note is a warning only and does not change a verdict. Do not trust it for applications yet |
+| "Another program used 37 % of the processor" while an application was measured, although the machine was idle afterwards | It was VIOUR's own load: the time of sandboxed programs never reached its process (36 of 14,811 ticks were seen) | The time of the sandbox is read from its control group. Its own runs now show as 1 to 2 % of others, and eight busy loops of another program as 52 % |
 | 8 GB of data seemed to fit a 4 GB card | Only a friendly access pattern was measured | Three patterns; the limit comes from random access |
 
 ## Limits

@@ -2,7 +2,7 @@
 target: native/src/cpu_memory.h
 lang: cpp
 test: tests/cards/test_cpu_memory.cpp
-extra: tests/cards/check.h, native/src/rng.h
+extra: tests/cards/check.h, tests/cards/threads.h, native/src/rng.h
 ---
 Memory bandwidth kernels with threads.
 - `struct Arrays { std::vector<double> a, b, c; };`

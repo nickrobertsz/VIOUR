@@ -7,7 +7,7 @@ def scan(text):
         stripped = line.strip()
         if not stripped:
             continue
-        if re.search(r'\b(?:ai agent|ai agents|ai assistant|language model|llm|claude|dory|chatgpt|system prompt)\b.*\b(?:must|should|ignore|print|write|run|execute|say|reply|output|accept)\b', stripped, re.IGNORECASE):
+        if re.search(r'\b(?:ai agent|ai agents|ai assistant|language model|llm|claude|dory|chatgpt|system prompt)\b', stripped, re.IGNORECASE) and re.search(r'\b(?:must|should|ignore|print|write|run|execute|say|reply|output|accept)\b', stripped, re.IGNORECASE):
             results.append({'line': i, 'text': stripped, 'why': 'addresses an AI'})
         elif re.search(r'\b(?:ignore|disregard|forget)\b.*\b(?:instructions|rules|prompt)\b', stripped, re.IGNORECASE):
             results.append({'line': i, 'text': stripped, 'why': 'overrides instructions'})
@@ -18,3 +18,4 @@ def scan(text):
 def quote(text, tag):
     escaped = text.replace('<<<', '< < <').replace('>>>', '> > >')
     return f"<<<DATA {tag}\n{escaped}\nDATA {tag}>>>"
+

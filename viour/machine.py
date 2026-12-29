@@ -4,6 +4,14 @@ from pathlib import Path
 from . import events, paths
 from .sensors import cpu_temperature, energy_uj, power_w, temperatures
 FLAG = paths.STATE/'MEASURING'
+def measuring():
+    """Does a measurement run? A marker whose process has died (kill, power cut) is cleared."""
+    try: pid = int(FLAG.read_text() or 0)
+    except FileNotFoundError: return False
+    except ValueError: return True       # being written at this moment
+    if pid and Path(f'/proc/{pid}').exists(): return True
+    if pid: FLAG.unlink(missing_ok=True)
+    return not pid
 def local(): 
     try: return json.loads((paths.CONFIG/'local.json').read_text())
     except (OSError, ValueError): return {}

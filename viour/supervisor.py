@@ -3,7 +3,7 @@
   ticket    a bigger model is asked only then, for guidance as text: it gets no tools and changes nothing. Off unless VIOUR_ESCALATE is set to a command that reads the ticket on stdin
   watchdog  a process of its own: heartbeat, memory, runaway cgroup. It works when every AI session is dead"""
 import json, os, shlex, shutil, signal, subprocess, sys, threading, time
-from . import cards, dory, events, paths, sandbox
+from . import machine, cards, dory, events, paths, sandbox
 TICKETS = paths.STATE/'tickets'; BEAT = paths.STATE/'heartbeat.json'
 def avail_mb():
     for l in open('/proc/meminfo'):
@@ -47,7 +47,7 @@ class Run:
         fails = 0
         while not sandbox.STOP.exists():
             if sandbox.PAUSE.exists(): s.status[w.name] = 'paused'; time.sleep(1); continue
-            if w.local_gpu and (paths.STATE/'MEASURING').exists(): s.status[w.name] = 'yields to a measurement'; time.sleep(2); continue
+            if w.local_gpu and machine.measuring(): s.status[w.name] = 'yields to a measurement'; time.sleep(2); continue
             c = None
             try:
                 st = w.state()

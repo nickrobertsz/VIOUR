@@ -1,0 +1,10 @@
+- Move the GCC-only `optimize("no-tree-vectorize")` attribute and its guard immediately before `inline float dot_scalar(...)`. It currently applies to `r`.
+- Close the unterminated x86 `#if` with `#endif` immediately after `dot_avx512`.
+- Remove the unused `AVX2_VERSION` and `AVX512_VERSION` macros.
+- Replace `float sums[4]` with four zero-initialized `__m256` or `__m512` accumulators, respectively.
+- Replace the invalid cast/add expressions with `sums[v] = _mm256_fmadd_ps(a_vec[v], b_vec[v], sums[v]);` and its `_mm512` equivalent.
+- Remove `[0]`, which discards all other SIMD lanes.
+- Combine the four accumulators using `_mm256_add_ps` or `_mm512_add_ps`, then store with `_mm256_storeu_ps` or `_mm512_storeu_ps` into 8 or 16 floats.
+- Sum every stored lane into `result`, then accumulate the scalar remainder into `result`.
+- Keep `simd_levels()` available on all architectures and move `__builtin_cpu_init()` inside its x86 guard.
+- Guard SIMD dispatch branches in `dot()` with `#if defined(__x86_64__)`, retaining unconditional scalar fallback.

@@ -1,0 +1,10 @@
+- `BlockNode` must store the block ID. Rename `last_used` to `block` (`uint64_t`). List order already tracks recency.
+- On hits, replace `it->second->first->slot` with `it->second->slot`.
+- Immediately after `++misses;`, add `if (slots_ == 0) return {0, true, -1};`.
+- For free slots, change `push_back({slot, 0})` to `push_back({slot, block})`.
+- Replace both `list_.end() - 1` expressions with `std::prev(list_.end())`. List iterators do not support subtraction.
+- Replace `BlockNode lru = *list_.front();` with `BlockNode lru = list_.front();`.
+- Erase the actual victim using `map_.erase(lru.block);`.
+- Reuse its slot with `list_.push_back({lru.slot, block});`.
+- Return `{lru.slot, true, static_cast<int64_t>(lru.block)}` after eviction.
+- Keep the existing `splice`, counters, and `has()` implementation.

@@ -1,0 +1,4 @@
+- The test is inconsistent with the specification. There are 13 cells within radius 2.1, and only offset `(-2, 0)` fails `dot >= -1`, leaving 12.
+- Change the expected count from `11` to `12` in both the assertion and diagnostic. Keep the visibility logic unchanged.
+- Remove the local definitions of `mix64`, `unit`, and `task_work`, and add `#include "rng.h"`.
+- Add `#include <numbers>` for `std::numbers::pi` if using C++20, or use `std::acos(-1.0)` for older standards.

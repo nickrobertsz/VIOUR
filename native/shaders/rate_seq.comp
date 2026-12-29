@@ -1,0 +1,16 @@
+#version 460
+#extension GL_EXT_scalar_block_layout : require
+layout(local_size_x_id = 0) in;
+layout(binding = 0, scalar) readonly buffer A { uvec4 a[]; };
+layout(binding = 1, scalar) writeonly buffer O { uint o[]; };
+layout(push_constant, scalar) uniform P { uint n, iters, mask, stride; } p;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= p.n) return;
+    uvec4 s = uvec4(0u);
+    for (uint k = 0u; k < p.iters; k++) {
+        s ^= a[(i * p.iters + k * p.stride) & p.mask] + k;
+    }
+    o[i] = s.x ^ s.y ^ s.z ^ s.w;
+}

@@ -1,0 +1,16 @@
+#version 460
+#extension GL_EXT_scalar_block_layout : require
+layout(local_size_x_id = 0) in;
+layout(binding = 0, scalar) readonly buffer A { uvec4 a[]; };
+layout(binding = 1, scalar) writeonly buffer O { uint o[]; };
+layout(push_constant, scalar) uniform P { uint n, iters, mask, stride; } p;
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= p.n) return;
+    f16vec4 x = f16vec4(vec4(a[i] & 63u) / 64.0);
+    for (uint c = 0u; c < p.iters; ++c) {
+        x = x * float16_t(0.75) + float16_t(0.125);
+    }
+    o[i] = uint(dot(vec4(x), vec4(1.0)) * 1024.0);
+}

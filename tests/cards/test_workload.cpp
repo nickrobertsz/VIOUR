@@ -11,4 +11,6 @@ int main() {
     auto d = make_workload(1024, 0.5, 1, 2, 64, 1.0, 9); runs = 1; k = 0; for (size_t i = 0; i < 1024; i++) { k += d.iters[i] == 2; if (i) runs += d.iters[i] != d.iters[i - 1]; } CHECK(runs <= 16 && runs > 3 && k == 512, "runs of 64: %zu runs, %zu expensive", runs, k);
     auto e = make_workload(20000, 0.5, 1, 2, 1, 0.8, 9); size_t hit = 0; for (size_t i = 0; i < 20000; i++) hit += e.pred[i] == (e.iters[i] == 2); CHECK(hit > 15600 && hit < 16400, "accuracy 0.8 gave %zu of 20000", hit);
     CHECK(make_workload(0, 0.5, 1, 2, 1, 1, 1).x.empty(), "empty"); CHECK(make_workload(10, 1.0, 1, 2, 3, 1, 1).iters[9] == 2, "p = 1"); auto t = make_workload(10, 0.3, 1, 2, 4, 1, 1); CHECK(std::accumulate(t.iters.begin(), t.iters.end(), 0u) == 13, "short last block");
+    // one generator for everything: after shuffling 1000 blocks (999 draws, i from the last down to 1) the next draw is x[0]
+    { uint64_t g = 5; for (int i = 0; i < 999; i++) mix64(g); uint32_t want = uint32_t(mix64(g)); CHECK(a.x[0] == want, "the generator must go on after the shuffle with the same s (no second start with seed), and the shuffle runs from the last block down to 1, not to 0"); }
 }

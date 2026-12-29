@@ -37,7 +37,9 @@ def shared():
 def code_of(t, lang, whole=False):
     b = re.findall(r'```[\w+]*\s*\n(.*?)```', t, re.S)
     if b: return max(b, key=len)
-    m = re.search(r'```[\w+]*\s*\n(.*)\Z', t, re.S); return m[1] if m and whole else ''      # the closing fence is missing, but the answer ended by itself
+    m = re.search(r'```[\w+]*\s*\n(.*)\Z', t, re.S); 
+    if whole and not m and re.match(r'\s*(#include|#pragma|#version|import |from |def |export )', t): return t
+    return m[1] if m and whole else ''      # the closing fence is missing, but the answer ended by itself
 def check(c, code):
     bad = policy.violations(code, c.lang)
     if bad: events.emit('policy.refused', card=c.id, what=bad); return 'refused', 'The answer was refused before it was compiled: '+'; '.join(bad)+'. Write it without that.'

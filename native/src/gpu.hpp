@@ -13,7 +13,7 @@ inline uint64_t sum_of(const uint32_t* p, size_t n) { uint64_t h = 1469598103934
 inline uint32_t groups(uint64_t n, uint32_t l) { return uint32_t((n + l - 1) / l); }
 inline Dev& device(const json& q, const char* key = "device") {
     vk_devices(); if (g_dev.empty()) throw Unsupported("no Vulkan 1.3 device"); Dev* r = nullptr;
-    if (q.contains(key) && q[key].is_string()) { for (auto& d : g_dev) if (d->uuid == q[key]) r = d.get(); if (!r) throw Unsupported("device " + q[key].get<std::string>() + " is not there"); }
+    if (q.contains(key) && q[key].is_string()) { for (auto& d : g_dev) if (d->uuid == q[key].get<std::string>()) r = d.get(); if (!r) throw Unsupported("device " + q[key].get<std::string>() + " is not there"); }
     else { size_t i = q.value(key, 0); if (i >= g_dev.size()) throw Unsupported("device " + std::to_string(i) + " is not there"); r = g_dev[i].get(); }
     r->open(); return *r;
 }

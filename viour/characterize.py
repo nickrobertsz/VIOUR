@@ -1,6 +1,6 @@
 """The hardware characterisation: a list of phases that share a fixed amount of time.
 Every phase first makes one coarse pass, so that a short run still answers every question, and spends the rest of its share on repeating what is close. The order of paired runs is random. A chip that changes its clock spoils a comparison: every graphics sample carries the speed of its devices before and after it, unsteady samples are repeated, and pairs taken at different speeds are thrown away. Now and then a driver also runs one single shader much slower for a while, at a steady clock; so every comparison is spread over separately started processes, and a value counts only when two of them agree. Finished phases are saved at once: an interrupted run goes on where it stopped."""
-import json, random, statistics, time
+import hashlib, json, random, statistics, time
 from pathlib import Path
 from . import __version__, discover, events, machine, paths, sandbox
 from .bench import Bench
@@ -266,13 +266,14 @@ def storage(c, until):
 def scene(c, until):
     """Do the winners of the single tests survive together?"""
     if not c.main: return {'unsupported': 'no graphics device'}
-    b = dict(op='scene', device=c.main['uuid'], frames=60+60*c.effort); base = dict(b, strategy='branch'); out = {}; V = {'classify': dict(strategy='gpu_classify'), 'persistent': dict(strategy='persistent'), 'prefetch': dict(prefetch=8), 'async': dict(**{'async': True}), 'all': dict(strategy='persistent', prefetch=8, **{'async': True})}; t = time.monotonic(); share = (until-t)/len(V)
+    b = dict(op='scene', device=c.main['uuid'], frames=60+60*c.effort); base = dict(b, strategy='branch'); out = {}; V = {'all': dict(strategy='gpu_classify', prefetch=8, **{'async': True}), 'async': dict(**{'async': True}), 'classify': dict(strategy='gpu_classify'), 'persistent': dict(strategy='persistent'), 'prefetch': dict(prefetch=8)}; t = time.monotonic(); share = (until-t)/len(V)
     for i, (k, v) in enumerate(V.items()):
-        if i and time.monotonic() > until: break
+        if i and time.monotonic() > until: out[k] = {'verdict': 'not measured', 'why': 'the time was over'}; continue
         out[k] = paired(c, base, dict(b, **{'strategy': 'branch', **v}), t+share*(i+1), 6, 10)
     a = c.ask(**base, series=True); z = c.ask(**dict(b, **V['all']), series=True); return {'against_plain': out, 'plain': {k: a.get(k) for k in ('median_ms', 'p95_ms', 'p99_ms', 'spikes', 'late_cells')}, 'all': {k: z.get(k) for k in ('median_ms', 'p95_ms', 'p99_ms', 'spikes', 'late_cells')}, 'same_picture': a.get('image') == z.get('image') and a.get('ok', False)}
-PHASES = {'cpu': (cpu, .15), 'gpu': (gpu, .10), 'if': (branches, .27), 'concurrency': (concurrency, .10), 'dual': (dual, .14), 'memory': (memory, .12), 'storage': (storage, .05), 'scene': (scene, .07)}
+PHASES = {'cpu': (cpu, .03), 'gpu': (gpu, .05), 'if': (branches, .36), 'concurrency': (concurrency, .04), 'dual': (dual, .20), 'memory': (memory, .14), 'storage': (storage, .02), 'scene': (scene, .16)}
 SECTION = {'concurrency': 'gpu', 'scene': 'if'}
+def program(): return hashlib.sha256((paths.BUILD/'viour-bench').read_bytes()+Path(__file__).read_bytes()).hexdigest()[:16]       # results of another version are not mixed with new ones
 def file_of(hw): return paths.STATE/'profiles'/(digest({k: v for k, v in discover.fingerprint(hw).items() if k in ('cpu.model',) or k.endswith('.uuid')})[:16]+'.json')
 def load(hw):
     """The saved profile of this machine with the sections that are no longer valid, or None."""
@@ -288,12 +289,12 @@ def run(mode='quick', only=None, resume=True, on=None, seed=1, bench=None, secon
         done = {}
         if resume and part.exists():
             j = json.loads(part.read_text())
-            if j['fingerprint'] == discover.fingerprint(hw) and time.time()-j['at'] < 6*3600: done = j['sections']; events.emit('benchmark.resumed', done=list(done))
+            if j['fingerprint'] == discover.fingerprint(hw) and j.get('program') == program() and time.time()-j['at'] < 6*3600: done = j['sections']; events.emit('benchmark.resumed', done=list(done))
         names = [k for k in PHASES if not only or k in only]; todo = [k for k in names if k not in done]; w = {k: PHASES[k][1] for k in names}; ws = sum(w.values()); reserve = 6; budget = (total-(time.monotonic()-t0)-reserve)*sum(w[k] for k in todo)/ws; c.end = time.monotonic()+budget; events.emit('benchmark.start', mode=mode, seconds=total, phases=todo)
         try:
             for i, k in enumerate(todo):
                 left = sum(w[x] for x in todo[i:]); until = time.monotonic()+max(1, c.left())*w[k]/left; t = time.monotonic(); on({'phase': k, 'n': i, 'of': len(todo), 'until': until-t, 'left': c.left()}); f = PHASES[k][0]; e0 = len(c.errors)
-                r = f(c, until, deep if deep is not None else mode == 'extended') if k == 'dual' else f(c, until); done[k] = {**r, 'seconds': round(time.monotonic()-t, 1), 'errors': c.errors[e0:], 'others_cpu': round(q['watch'].others(t-q['watch'].t0), 4)}; part.write_text(json.dumps({'at': time.time(), 'fingerprint': discover.fingerprint(hw), 'sections': done})); on({'phase': k, 'done': True, 'n': i+1, 'of': len(todo), 'result': done[k], 'left': c.left()}); events.emit('benchmark.phase', phase=k, seconds=done[k]['seconds'], errors=len(done[k]['errors']))
+                r = f(c, until, deep if deep is not None else mode == 'extended') if k == 'dual' else f(c, until); done[k] = {**r, 'seconds': round(time.monotonic()-t, 1), 'errors': c.errors[e0:], 'others_cpu': round(q['watch'].others(t-q['watch'].t0), 4)}; part.write_text(json.dumps({'at': time.time(), 'program': program(), 'fingerprint': discover.fingerprint(hw), 'sections': done})); on({'phase': k, 'done': True, 'n': i+1, 'of': len(todo), 'result': done[k], 'left': c.left()}); events.emit('benchmark.phase', phase=k, seconds=done[k]['seconds'], errors=len(done[k]['errors']))
         except Cancelled: events.emit('benchmark.cancelled', done=list(done)); raise
         finally: bench or b.close()
     old = None

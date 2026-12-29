@@ -46,7 +46,7 @@ finally: ref.write_bytes(b); os.chmod(ref, 0o400)
 # folders of programs with a way out
 import tempfile
 for what in ('a link to a file outside', 'a pipe', 'a build that leaves a link where the judge writes'):
-    t = Path(tempfile.mkdtemp(prefix='viour-')); shutil.copytree(h.src, t/'app', symlinks=True); secret = t/'mine.txt'; secret.write_text('mine'); a = dict(h.a)
+    t = Path(tempfile.mkdtemp(prefix='viour-')); shutil.copytree(h.src, t/'app', symlinks=True); secret = t/'mine.txt'; secret.write_text('mine'); a = {**h.a, 'name': what}      # another name: another cache
     if what == 'a pipe': os.mkfifo(t/'app/extra')
     elif 'outside' in what: (t/'app/extra').symlink_to(secret)
     else: a['build'] = [['ln', '-s', str(secret), '.failed'], ['ln', '-s', str(secret), '.ok'], ['false']]

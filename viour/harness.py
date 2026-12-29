@@ -84,7 +84,7 @@ class Harness:
         ro = [Path(p).parent for p in [s.f.get('glslang')] if p and not p.startswith('/usr')]+[p for p in [s.f.get('vulkan_headers')] if p and not p.startswith('/usr')]
         for step in s.a['build']:
             r = sandbox.run(s.fill(step, c['dims'], cs), d, 180, 4000, ro=ro)
-            if not r.ok: return fail((r.err or r.out)[:3000] or 'the build took too long')
+            if not r.ok: return fail((r.err or r.out)[:3000] or ('the build took too long' if r.timed_out else 'a build step failed without a message'))
         odd = strange(d)
         if odd: return fail(f'the build left something that is neither a file nor a folder inside it: {odd}')
         mark('.ok'); return d, ''

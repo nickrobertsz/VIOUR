@@ -1,5 +1,5 @@
 """The hardware characterisation: a list of phases that share a fixed amount of time.
-Every phase first makes one coarse pass, so that a short run still answers every question, and spends the rest of its share on repeating what is close. The order of paired runs is random. A chip that changes its clock spoils a comparison: every graphics sample carries the speed of its devices before and after it, unsteady samples are repeated, and pairs taken at different speeds are thrown away. Finished phases are saved at once: an interrupted run goes on where it stopped."""
+Every phase first makes one coarse pass, so that a short run still answers every question, and spends the rest of its share on repeating what is close. The order of paired runs is random. A chip that changes its clock spoils a comparison: every graphics sample carries the speed of its devices before and after it, unsteady samples are repeated, and pairs taken at different speeds are thrown away. Now and then a driver also runs one single shader much slower for a while, at a steady clock; so every comparison is spread over separately started processes, and a value counts only when two of them agree. Finished phases are saved at once: an interrupted run goes on where it stopped."""
 import json, random, statistics, time
 from pathlib import Path
 from . import __version__, discover, events, machine, paths, sandbox
@@ -17,7 +17,7 @@ class Cancelled(RuntimeError): pass
 def moved(a, b, by=.05): return any(abs(a[k]/b[k]-1) > by for k in a if k in b)
 class Ctx:
     def __init__(s, bench, hw, total, seed=1, on=None, scratch=None):
-        s.b = bench; s.hw = hw; s.total = total; s.t0 = time.monotonic(); s.r = random.Random(seed); s.seed = seed; s.on = on or (lambda *a: None); s.n = 0; s.cancel = False; s.main = discover.main_gpu(hw); s.scratch = Path(scratch or paths.STATE); s.unsupported = {}; s.errors = []; s.end = s.t0+total; s.clock = {}; s.unsteady = s.thrown = 0
+        s.b = bench; s.hw = hw; s.total = total; s.t0 = time.monotonic(); s.r = random.Random(seed); s.seed = seed; s.on = on or (lambda *a: None); s.n = 0; s.cancel = False; s.main = discover.main_gpu(hw); s.scratch = Path(scratch or paths.STATE); s.unsupported = {}; s.errors = []; s.end = s.t0+total; s.clock = {}; s.unsteady = s.thrown = 0; s.unstable = []
     def left(s): return s.end-time.monotonic()
     def ask(s, op, **k):
         while sandbox.PAUSE.exists() and not s.cancel: time.sleep(.3)
@@ -31,19 +31,23 @@ class Ctx:
             else: s.errors.append({'op': op, 'request': k, 'error': a.get('error')})
         elif a.get('correct') is False: s.errors.append({'op': op, 'request': k, 'error': 'WRONG RESULT'}); a = {**a, 'ok': False, 'error': 'wrong result'}
         return a
+    def fresh(s):
+        if isinstance(s.b, Bench): s.b.close()       # the next request starts a new process
     def ms(s, op, key='ms', **k): a = s.ask(op, **k); return a[key] if a.get('ok') else None
 def spread(v): return {'median': median(v), 'mad': mad(v), 'n': len(v), 'min': min(v), 'max': max(v)} if v else None
 SMALL = .01       # differences below 1 % are not called a difference: that is what the same program shows against itself here
 def paired(c, base, cand, until, least=6, most=15):
     """Pairs in random order until the answer is clear at a fixed look, or the time is over. Returns verdict, ratio with interval, and samples."""
-    pairs = []; bad = 0
+    pairs = []; bad = 0; raw = []; since = 0
     while len(pairs) < most and (len(pairs) < least or time.monotonic() < until):
+        if pairs and len(pairs) % 3 == 0 and since != len(pairs) and 'device' in base: c.fresh(); since = len(pairs)
         o = [base, cand]; f = c.r.random() < .5; o = o[::-1] if f else o; v = []; ck = []
         for q in o: v.append(c.ms(**q)); ck.append(c.clock)
         if None in v: return {'verdict': 'unsupported', 'n': len(pairs)}
+        raw.append(v[0]/v[1] if f else v[1]/v[0])
         if moved(*ck):
             bad += 1; c.thrown += 1
-            if bad > 2*most: return {'verdict': 'inconclusive', 'n': len(pairs), 'why': 'the clock of the device does not stand still', 'thrown': bad}
+            if bad > 2*most: return {'verdict': 'inconclusive', 'n': len(pairs), 'why': 'the clock of the device does not stand still', 'thrown': bad, 'raw_ratio': round(statistics.median(raw), 3)}
             continue
         pairs.append(tuple(v[::-1] if f else v))
         if look(len(pairs)) and decide(pairs, SMALL) != 'inconclusive': break
@@ -62,6 +66,20 @@ def sampled(c, reqs, until, rounds=9, least=2):
         i += 1; seen = [ck for v in out.values() for _, ck in v if ck]; usual = {d: statistics.median([ck[d] for ck in seen if d in ck]) for d in {d for ck in seen for d in ck}}      # the usual speed of each device in this series
         if i >= least and time.monotonic() > until+20: break
     c.thrown += sum(not same(ck) for v in out.values() for _, ck in v); r = {k: [x for x, ck in v if same(ck)] for k, v in out.items() if k not in bad}; return {k: v for k, v in r.items() if v}
+def merge(c, blocks, what=''):
+    """Samples of the same requests from separately started processes. Where two of them agree within 10 %, those count; else the value is reported as unstable."""
+    out = {}
+    for k in {k for b in blocks for k in b}:
+        v = sorted((b[k] for b in blocks if b.get(k)), key=median); m = [median(x) for x in v]; i = next((i for i in range(len(v)-1) if m[i+1] < 1.1*m[i]), None); out[k] = v[0] if i is None else v[i]+v[i+1]       # a disturbance only ever adds time: the fastest pair that agrees
+        if len(v) > 1 and m[-1] > 1.1*m[0]: c.unstable.append({'what': f'{what} {k}'.strip(), 'ms': [round(x, 4) for x in m], 'settled': i is not None})
+    return out
+def disagree(blocks): a, b = blocks; return [k for k in a if k in b and not .9 < median(a[k])/median(b[k]) < 1.1]
+def replicated(c, reqs, until, rounds=6, least=2, what=''):
+    """sampled() in two processes, and in a third one for what differs."""
+    bl = []; t = time.monotonic()
+    for i in range(2): c.fresh(); bl.append(sampled(c, reqs, t+(until-t)*(i+1)/2, rounds//2+1, least))
+    if d := disagree(bl): c.fresh(); bl.append(sampled(c, {k: reqs[k] for k in d}, until, rounds//2+1, least))
+    return merge(c, bl, what)
 # ---- phases: f(c, until) -> dict
 def cpu(c, until):
     h = c.hw['cpu']; T = h['threads']; C = h['cores']; o = {'threads': T, 'cores': C}; ask = lambda kind, **k: c.ask('cpu', kind=kind, min_ms=25, **k)
@@ -106,9 +124,14 @@ def branches(c, until):
     b = _if_base(c); o = {'tasks': b['n'], 'device': c.main['uuid'], 'lanes': {}}; t0 = time.monotonic(); share = until-t0
     ls = {str(l): dict(b, p=.1, strategy='persistent', lanes=l) for l in (1024, 4096, 16384, 65536) if l <= b['n']}; v = sampled(c, ls, t0+share*.1, 5); o['lanes'] = {k: round(median(x), 3) for k, x in v.items()}; lanes = int(min(o['lanes'], key=o['lanes'].get)) if o['lanes'] else 16384; b['lanes'] = lanes; o['best_lanes'] = lanes
     # experiment 1: known branches, over probability and clustering
-    grid = []; cells = [(p, k) for k in (1, 64) for p in P]
+    grid = []; cells = [(p, k) for k in (1, 64) for p in P]; req = {(p, k): {s: dict(b, p=p, cluster=k, strategy=s) for s in REAL+['sorted']} for p, k in cells}; bl = {x: [] for x in cells}
+    for r in range(3):
+        c.fresh(); order = c.r.sample(cells, len(cells))
+        for j, x in enumerate(order):
+            q = req[x] if r < 2 else {s: req[x][s] for s in disagree(bl[x])}
+            if q: bl[x].append(sampled(c, q, t0+share*(.08+.24*(min(r, 1)+(j+1)/len(cells))), 4, 2))
     for j, (p, k) in enumerate(cells):
-        q = {s: dict(b, p=p, cluster=k, strategy=s) for s in REAL+['sorted']}; v = sampled(c, q, t0+share*(.1+.5*(j+1)/len(cells)), 7, 2); m = {s: round(median(x), 4) for s, x in v.items()}
+        v = merge(c, bl[p, k], f'IF {p:g}/{k}'); m = {s: round(median(x), 4) for s, x in v.items()}
         if not m: continue
         real = {s: x for s, x in m.items() if s != 'sorted'}; w = min(real, key=real.get); grid.append({'p': p, 'cluster': k, 'ms': m, 'best': w, 'gain_over_branch': round(m['branch']/real[w], 3) if 'branch' in m else None, 'free_sort_gain': round(m['branch']/m['sorted'], 3) if 'branch' in m and 'sorted' in m else None, 'samples': {s: [round(y, 4) for y in x] for s, x in v.items()}})
     o['known'] = grid
@@ -118,17 +141,17 @@ def branches(c, until):
         return f
     o['crossover'] = {s: crossover(against(s), 0.002, 0.5, 4, True) for s in ('gpu_classify', 'persistent', 'both') if time.monotonic() < t0+share*.7}
     # experiment 2: unknown durations with a long tail; the ideal order knows them all
-    q = {s: dict(b, duration='tail', costly=2048, strategy=s) for s in ('branch', 'persistent', 'wave', 'gpu_classify', 'both', 'ideal')}; v = sampled(c, q, t0+share*.78, 9, 3); m = {s: round(median(x), 4) for s, x in v.items()}; o['unknown'] = {'ms': m, 'ideal_gain': round(m['branch']/m['ideal'], 3) if 'ideal' in m and 'branch' in m else None}
+    q = {s: dict(b, duration='tail', costly=2048, strategy=s) for s in ('branch', 'persistent', 'wave', 'gpu_classify', 'both', 'ideal')}; v = replicated(c, q, t0+share*.78, 8, 3, 'long tail'); m = {s: round(median(x), 4) for s, x in v.items()}; o['unknown'] = {'ms': m, 'ideal_gain': round(m['branch']/m['ideal'], 3) if 'ideal' in m and 'branch' in m else None}
     # experiment 3: dependencies
     o['dependencies'] = []
     for L in (8, 64, 512):
-        q = {s: dict(b, p=.1, chain=L, strategy=s) for s in ('chain_level', 'chain_follow')}; v = sampled(c, q, t0+share*.85, 5, 2); m = {s: round(median(x), 4) for s, x in v.items()}; o['dependencies'].append({'chain': L, 'chains': b['n']//L, 'ms': m, 'follow_gain': round(m['chain_level']/m['chain_follow'], 3) if len(m) == 2 else None})
+        q = {s: dict(b, p=.1, chain=L, strategy=s) for s in ('chain_level', 'chain_follow')}; v = replicated(c, q, t0+share*.85, 4, 2, f'chain {L}'); m = {s: round(median(x), 4) for s, x in v.items()}; o['dependencies'].append({'chain': L, 'chains': b['n']//L, 'ms': m, 'follow_gain': round(m['chain_level']/m['chain_follow'], 3) if len(m) == 2 else None})
     o['both'] = both(c, b, until); return o
 def both(c, b, until):
     """Experiment 4. BOTH wins only when it beats the better single strategy by more than the uncertainty."""
     out = []; W = {'known 10%': dict(p=.1), 'known 50%': dict(p=.5), 'known 10%, reads memory': dict(p=.1, mem_kb=8192, costly=256), 'guessed 80% right': dict(p=.1, accuracy=.8), 'long tail': dict(duration='tail', costly=2048)}; share = (until-time.monotonic())/len(W); t = time.monotonic()
     for i, (name, w) in enumerate(W.items()):
-        end = t+share*(i+1); q = {s: dict(b, **w, strategy=s) for s in ('branch', 'gpu_classify', 'cpu_classify', 'compact', 'persistent', 'wave', 'both')}; v = sampled(c, q, t+share*(i+.5), 5, 2); m = {s: median(x) for s, x in v.items()}
+        end = t+share*(i+1); q = {s: dict(b, **w, strategy=s) for s in ('branch', 'gpu_classify', 'cpu_classify', 'compact', 'persistent', 'wave', 'both')}; v = replicated(c, q, t+share*(i+.5), 4, 2, 'both: '+name); m = {s: median(x) for s, x in v.items()}
         if 'both' not in m or 'persistent' not in m: continue
         cl = min((s for s in ('gpu_classify', 'cpu_classify', 'compact') if s in m), key=m.get); re = min((s for s in ('persistent', 'wave') if s in m), key=m.get); one = min((cl, re), key=m.get); r = paired(c, q[one], q['both'], end, 6, 21); out.append({'workload': name, 'neither_ms': round(m['branch'], 4), 'classification': [cl, round(m[cl], 4)], 'replenishment': [re, round(m[re], 4)], 'both_ms': round(m['both'], 4), 'best_single': one, 'both_against_best_single': r, 'both_wins': r['verdict'] == 'faster'})
     return out
@@ -163,15 +186,15 @@ def dual(c, until, deep=False):
     for i, (a, b) in enumerate(ps):
         end = t0+each*(i+1); r = {'main': a, 'helper': b, 'work': [], 'timing': []}; it = 512; n = 1 << 20
         for _ in range(8):
-            x = c.ask('dual', device=a, helper=b, n=n, iters=it, share=0)
-            if not x.get('ok') or x['ms'] > 14: break
+            c.ask('dual', device=a, helper=b, n=n, iters=it, share=0); x = c.ask('dual', device=a, helper=b, n=n, iters=it, share=0)
+            if not x.get('ok') or x['ms'] > 10: break
             it *= 2
-        q = lambda s, **k: dict(op='dual', device=a, helper=b, n=n, iters=it, share=s, **k); r['iters'] = it; imp = paired(c, q(.06), q(.06, transfer='import'), 0, 6, 10); r['import_against_copy'] = imp; tr = 'import' if imp['verdict'] == 'faster' else 'copy'; r['transfer'] = tr; cut = t0+each*(i+.35 if deep else i+.5); s = 0; best = None
-        for s in (.03, .06, .09, .12, .18, .25, .35):       # 0 % is the base of every pair
+        q = lambda s, **k: dict(op='dual', device=a, helper=b, n=n, iters=it, share=s, **k); r['iters'] = it; imp = paired(c, q(.03), q(.03, transfer='import'), 0, 6, 10); r['import_against_copy'] = imp; tr = 'import' if imp['verdict'] == 'faster' else 'copy'; r['transfer'] = tr; cut = t0+each*(i+.35 if deep else i+.5); s = 0; best = None
+        for s in (.03, .04, .06, .09, .12, .18, .25, .35):       # 0 % is the base of every pair
             if s > .12 and (not best or best[1] != s_prev): break       # further only while more still helped
-            f = paired(c, q(0), q(s, free=True), 0, 3, 3); x = paired(c, q(0), q(s, transfer=tr), cut, 6, 10); d = c.ask(**q(s, transfer=tr)); r['work'].append({'share': s, 'free_result': f, 'real': x, 'detail': {k: round(d[k], 3) for k in ('main_ms', 'helper_ms', 'helper_in_ms', 'helper_out_ms', 'gather_ms', 'main_waited_ms', 'helper_done_ms') if k in d}}); s_prev = s
+            f = paired(c, q(0), q(s, free=True), 0, 6, 6); x = paired(c, q(0), q(s, transfer=tr), cut, 6, 10); d = c.ask(**q(s, transfer=tr)); r['work'].append({'share': s, 'free_result': f, 'real': x, 'detail': {k: round(d[k], 3) for k in ('main_ms', 'helper_ms', 'helper_in_ms', 'helper_out_ms', 'gather_ms', 'main_waited_ms', 'helper_done_ms') if k in d}}); s_prev = s
             if x['verdict'] == 'faster' and (not best or x['ratio'] < best[0]): best = (x['ratio'], s)
-            if x['verdict'] == 'unsupported': break
+            if x['verdict'] == 'unsupported' or x['verdict'] != 'faster' and s >= .06 and x.get('ratio', 9) > 1.2 and not deep: break       # further shares only get worse
         r['best_share'] = best[1] if best else 0; r['conclusion'] = 'beneficial' if best else 'detrimental' if r['work'] and all(w['real']['verdict'] == 'slower' for w in r['work']) else 'inconclusive'
         # when should the helper start? A layer for every frame, joined at its end.
         base = dict(op='timing', device=a, helper=b, frames=24, main_n=1 << 18, main_iters=1024, helper_n=1 << 14, helper_iters=512)
@@ -204,7 +227,12 @@ def memory(c, until):
     for s in sizes:
         if ram < need(s): o['sets'].append({'set_mb': s, 'skipped': 'not enough free system memory'}); continue
         if time.monotonic() > until: o['sets'].append({'set_mb': s, 'skipped': 'time'}); continue
-        a = c.ask('vram', device=d, set_mb=s, touches=48, pattern='local', **lim); o['sets'].append({k: round(a[k], 3) for k in ('set_mb', 'resident_mb', 'ms', 'median_ms', 'p95_ms', 'gb_s', 'upload_ms', 'hits', 'misses', 'evictions')} if a.get('ok') else {'set_mb': s, 'unsupported': a.get('unsupported') or a.get('error')})
+        e = {'set_mb': s}
+        for pat in ('random', 'local', 'loop'):      # any part at any time; a slowly moving neighbourhood; everything in turn (the worst case for "least recently used")
+            a = c.ask('vram', device=d, set_mb=s, touches=48, pattern=pat, **lim)
+            if not a.get('ok'): e['unsupported'] = a.get('unsupported') or a.get('error'); break
+            v = {k: round(a[k], 3) for k in ('ms', 'median_ms', 'p95_ms', 'gb_s', 'upload_ms', 'hits', 'misses', 'evictions')}; e.update({**v, 'resident_mb': a['resident_mb']} if pat == 'random' else {pat: v})
+        o['sets'].append(e)
     v = [x for x in o['sets'] if 'gb_s' in x]
     if v: top = max(x['gb_s'] for x in v); fit = [x['set_mb'] for x in v if x['gb_s'] > .8*top]; o['comfortable_mb'] = max(fit); cl = [x['set_mb'] for x in v if x['gb_s'] < .5*top]; o['cliff_mb'] = min(cl) if cl else None
     big = next((x['set_mb'] for x in v if x['evictions']), None)
@@ -256,5 +284,5 @@ def run(mode='quick', only=None, resume=True, on=None, seed=1, bench=None, secon
     if only:
         try: old = json.loads(file_of(hw).read_text())
         except (OSError, ValueError): pass
-    secs = {**(old['sections'] if old else {}), **{k: {**v, 'saved_at': time.time()} for k, v in done.items()}}; p = {'version': __version__, 'mode': mode if not only else (old or {}).get('mode', 'partial'), 'saved_at': time.time(), 'seconds': round(time.monotonic()-t0, 1), 'requested_seconds': total, 'fingerprint': discover.fingerprint(hw), 'hardware': hw, 'main_gpu': c.main and c.main['uuid'], 'sections': secs, 'unsupported': c.unsupported, 'conditions': q['watch'].summary(), 'contaminated': q['contaminated'], 'requests': c.n, 'clock': {'repeated_samples': c.unsteady, 'discarded_samples_or_pairs': c.thrown}}
+    secs = {**(old['sections'] if old else {}), **{k: {**v, 'saved_at': time.time()} for k, v in done.items()}}; p = {'version': __version__, 'mode': mode if not only else (old or {}).get('mode', 'partial'), 'saved_at': time.time(), 'seconds': round(time.monotonic()-t0, 1), 'requested_seconds': total, 'fingerprint': discover.fingerprint(hw), 'hardware': hw, 'main_gpu': c.main and c.main['uuid'], 'sections': secs, 'unsupported': c.unsupported, 'conditions': q['watch'].summary(), 'contaminated': q['contaminated'], 'requests': c.n, 'clock': {'repeated_samples': c.unsteady, 'discarded_samples_or_pairs': c.thrown}, 'unstable': c.unstable}
     f = file_of(hw); f.parent.mkdir(exist_ok=True); f.write_text(json.dumps(p, indent=1)); (f.parent/f"{f.stem}-{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(json.dumps(p)); part.unlink(missing_ok=True); events.emit('benchmark.end', mode=mode, seconds=p['seconds'], contaminated=q['contaminated'], profile=f.name); return p

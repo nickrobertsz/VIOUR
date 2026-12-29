@@ -59,6 +59,7 @@ class Harness:
         cases = cases or s.a['cases']['tune']; cs = cases[case]; patch = cs.get('patch', []); k = s.key(c)+('-'+hashlib.sha256(json.dumps(patch).encode()).hexdigest()[:6] if patch else ''); d = s.builds/k
         if plain(d/'.failed'): return None, (d/'.failed').read_text()
         if plain(d/'.ok'): return d, ''
+        if odd := strange(s.src): return None, f'the folder of the program contains a link that leads out of it, a pipe or a device: {odd}'      # before copying: a pipe would stop the copy
         shutil.rmtree(d, ignore_errors=True); shutil.copytree(s.src, d, ignore=shutil.ignore_patterns('.git'), symlinks=True); (d/s.a['output']).unlink(missing_ok=True)
         def mark(n, t=''):        # the build may have left anything under this name, even a link to a file outside
             f = d/n

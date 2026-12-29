@@ -1,7 +1,7 @@
 """Everything that must not disturb a measurement, and the record of what disturbed it anyway."""
 import contextlib, fcntl, glob, json, os, subprocess, threading, time
 from pathlib import Path
-from . import events, paths
+from . import events, paths, sandbox
 from .sensors import cpu_temperature, energy_uj, power_w, temperatures
 FLAG = paths.STATE/'MEASURING'
 def measuring():
@@ -17,14 +17,28 @@ def local():
     except (OSError, ValueError): return {}
 def ticks():
     v = list(map(int, Path('/proc/stat').read_text().split('\n', 1)[0].split()[1:9])); return sum(v), v[3]+v[4]
+def slice_dir():
+    """The control group of all sandboxed programs, or None without systemd."""
+    try: g = next(l[3:] for l in Path('/proc/self/cgroup').read_text().split('\n') if l.startswith('0::'))
+    except (OSError, StopIteration): return None
+    u = f'user@{os.getuid()}.service'
+    return Path('/sys/fs/cgroup')/f'user.slice/user-{os.getuid()}.slice/{u}'/sandbox.SLICE if u in g or sandbox.have_systemd() else None
+def slice_ticks():
+    """CPU time of everything that ran in the sandbox, also of programs that have ended. Their time does not reach our own process."""
+    d = slice_dir()
+    try: return next(int(l.split()[1]) for l in (d/'cpu.stat').read_text().split('\n') if l.startswith('usage_usec'))*os.sysconf('SC_CLK_TCK')/1e6
+    except (OSError, TypeError, StopIteration): return 0
 def tree_ticks(pid):
-    """CPU time of a process and all its children, so that only OTHER programs count as a disturbance."""
-    kids = {}; own = {}
+    """CPU time of a process, its children and the sandbox, so that only OTHER programs count as a disturbance. Tests of the supervisor also run in the sandbox and are not seen as a disturbance."""
+    kids = {}; own = {}; boxed = set()
+    for f in slice_dir().rglob('cgroup.procs') if slice_dir() else ():
+        try: boxed |= set(map(int, f.read_text().split()))
+        except OSError: pass
     for p in glob.glob('/proc/[0-9]*/stat'):
         try: f = Path(p).read_text().rsplit(')', 1)[1].split(); n = int(p.split('/')[2]); kids.setdefault(int(f[1]), []).append(n); own[n] = sum(map(int, f[11:15]))
         except (OSError, IndexError, ValueError): pass
-    todo = [pid]; s = 0
-    while todo: n = todo.pop(); s += own.get(n, 0); todo += kids.get(n, [])
+    todo = [pid]; s = slice_ticks()
+    while todo: n = todo.pop(); s += 0 if n in boxed else own.get(n, 0); todo += kids.get(n, [])
     return s
 def nvidia():
     """Clock, power, temperature and other users of NVIDIA chips; {} on machines without them."""

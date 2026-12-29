@@ -2,7 +2,8 @@
 target: native/src/camera.h
 lang: cpp
 test: tests/cards/test_camera.cpp
-extra: tests/cards/check.h, native/src/rng.h
+extra: tests/cards/check.h
+context: native/src/rng.h
 ---
 The recorded path of the camera through the synthetic scene. The world is a square of `cells` x `cells` ground cells, each 1 unit wide; positions wrap around. Uses "rng.h".
 ```

@@ -2,7 +2,8 @@
 target: native/src/cpu_chase.h
 lang: cpp
 test: tests/cards/test_cpu_chase.cpp
-extra: tests/cards/check.h, native/src/rng.h
+extra: tests/cards/check.h
+context: native/src/rng.h
 ---
 Memory latency and branch prediction kernels. Uses "rng.h".
 - `inline std::vector<uint32_t> make_ring(size_t n, uint64_t seed)`: a random permutation with one single cycle through all n places (Sattolo): start with v[i] = i; for i from n - 1 down to 1: j = mix64(s) % i, swap v[i] and v[j]. `s` starts as seed.

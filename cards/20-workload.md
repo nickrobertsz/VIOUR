@@ -3,7 +3,8 @@ priority: 1
 target: native/src/workload.h
 lang: cpp
 test: tests/cards/test_workload.cpp
-extra: tests/cards/check.h, native/src/rng.h
+extra: tests/cards/check.h
+context: native/src/rng.h
 ---
 Makes the synthetic tasks of the IF experiments. Uses "rng.h" (mix64, unit).
 ```

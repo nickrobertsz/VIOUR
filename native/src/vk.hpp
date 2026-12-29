@@ -137,7 +137,8 @@ struct Dev {
         }
     }
     std::vector<VkDescriptorPool> old;
-    void recycle() { for (auto p : old) vkDestroyDescriptorPool(d, p, nullptr); old.clear(); if (dp) { vkDestroyDescriptorPool(d, dp, nullptr); dp = VK_NULL_HANDLE; } }   // between experiments, when nothing runs
+    int in_flight = 0;      // > 0 while work of another queue still uses descriptor sets: nothing may be destroyed then
+    void recycle() { if (in_flight) return; for (auto p : old) vkDestroyDescriptorPool(d, p, nullptr); old.clear(); if (dp) { vkDestroyDescriptorPool(d, dp, nullptr); dp = VK_NULL_HANDLE; } }   // between experiments, when nothing runs
     struct Clock { uint64_t gpu; double cpu_ms; double err_ms; };
     Clock clock(const Queue&) {   // the device clock and the CPU clock at one moment
         if (!calib || !vkGetCalibratedTimestampsEXT) throw Unsupported(name + ": no calibrated clocks"); VkCalibratedTimestampInfoEXT i[2] = {{VK_STRUCTURE_TYPE_CALIBRATED_TIMESTAMP_INFO_EXT, nullptr, VK_TIME_DOMAIN_DEVICE_EXT}, {VK_STRUCTURE_TYPE_CALIBRATED_TIMESTAMP_INFO_EXT, nullptr, VK_TIME_DOMAIN_CLOCK_MONOTONIC_EXT}};
@@ -170,7 +171,7 @@ struct Cmd {
     void submit() { VkSubmitInfo s{VK_STRUCTURE_TYPE_SUBMIT_INFO}; s.commandBufferCount = 1; s.pCommandBuffers = &c; std::lock_guard<std::mutex> l(*q.mu); t_submit = now_ms(); ok(v.vkQueueSubmit(q.q, 1, &s, f), "submit"); }
     bool done() { return v.vkGetFenceStatus(v.d, f) == VK_SUCCESS; }
     void wait() { VkResult r = v.vkWaitForFences(v.d, 1, &f, VK_TRUE, 20'000'000'000ull); if (r == VK_TIMEOUT) throw std::runtime_error("the GPU did not finish in 20 s"); ok(r, "wait"); v.vkResetFences(v.d, 1, &f); }
-    std::vector<uint64_t> stamps() { std::vector<uint64_t> t(nq); if (nq) ok(v.vkGetQueryPoolResults(v.d, qp, 0, nq, nq * 8, t.data(), 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT), "timestamps"); return t; }
+    std::vector<uint64_t> stamps() { if (!qp) throw Unsupported(v.name + ": this queue cannot measure time"); std::vector<uint64_t> t(nq); if (nq) ok(v.vkGetQueryPoolResults(v.d, qp, 0, nq, nq * 8, t.data(), 8, VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT), "timestamps"); return t; }
     double ms(uint64_t a, uint64_t b) const { uint64_t m = q.bits >= 64 ? ~0ull : (1ull << q.bits) - 1; return ((b - a) & m) * v.ts_ns / 1e6; }
 };
 inline std::vector<std::unique_ptr<Dev>> g_dev;

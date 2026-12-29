@@ -41,6 +41,20 @@ Each row is **one run**. With four tasks in a run, one more or one fewer solved 
 
 Contamination between roles (another role's name in an answer) was 0 in every run. In long conversations (A and C) a role more often ended without a working header. Facts from the specification were nearly always found; the failures were mistakes in the code, not lost facts.
 
+## Refresh of the context, and an agent that dies
+
+Four repairs from the same broken headers (`experiments/shared_context/refresh.py`), PS4:
+
+| Way | Solved | Tries | Seconds | Prompt tokens (mean) |
+|---|---|---|---|---|
+| the long conversation goes on | 4/4 | 5 | 219 | 3,658 |
+| new session from the checked package | 4/4 | 5 | 116 | 3,310 |
+| the connection is cut while the agent writes, then a new session | 4/4 | 5 | 123 | 3,310 |
+
+- No fact was lost and nothing was mixed up in any way.
+- In the third row the time until the cut is not included: 80 s in total were lost with the four interrupted answers.
+- One run of each way with four tasks: enough to show that the refresh works, not enough for an exact factor.
+
 ## What VIOUR does with it
 
 1. One versioned project context stands in the system turn of every task (`docs/PROJECT-CONTEXT.md`).

@@ -63,8 +63,9 @@ inline json run_dual(const json& q) {
     // several frames one after the other, as in a program that runs: a chip that rested needs some of them to reach its clock
     if (ceiling) helper();      // its result is simply there: the main device must not wait for it between the frames
     for (int f = 0; f < frames; f++) {
-    if (ceiling) { t0 = now_ms(); ca.submit(); ca.wait(); t_a = now_ms() - t0; } else { t0 = now_ms(); std::atomic<bool> bad{false}; { std::thread h([&] { try { helper(); } catch (...) { bad = true; } t_b = now_ms() - t0; }); Joined guard{h, bad}; ca.submit(); ca.wait(); t_a = now_ms() - t0; h.join(); } if (bad) throw std::runtime_error("the helper failed"); }
-    if (nb) { cu.submit(); cu.wait(); } walls.push_back(now_ms() - t0); }
+    if (ceiling || !nb) { t0 = now_ms(); ca.submit(); ca.wait(); t_a = now_ms() - t0; } else { t0 = now_ms(); std::atomic<bool> bad{false}; { std::thread h([&] { try { helper(); } catch (...) { bad = true; } t_b = now_ms() - t0; }); Joined guard{h, bad}; ca.submit(); ca.wait(); t_a = now_ms() - t0; h.join(); } if (bad) throw std::runtime_error("the helper failed"); }
+    if (ceiling) walls.push_back(now_ms() - t0);       // free means: not even gathering costs anything
+    if (nb) { cu.submit(); cu.wait(); } if (!ceiling) walls.push_back(now_ms() - t0); }
     { std::vector<double> v(walls.begin() + (frames >= 6 ? frames / 2 : 0), walls.end()); std::sort(v.begin(), v.end()); wall = v[v.size() / 2]; } auto a = ca.stamps(); o = {{"ms", wall}, {"main_ms", ca.ms(a[0], a[1])}, {"main_done_ms", t_a}, {"helper_done_ms", t_b}, {"frame_ms", walls}, {"share", double(nb) / n}};
     if (nb) { auto b = cb.stamps(); auto c = cu.stamps(); o["helper_in_ms"] = cb.ms(b[0], b[1]); o["helper_ms"] = cb.ms(b[1], b[2]); o["helper_out_ms"] = cb.ms(b[2], b[3]); o["gather_ms"] = cu.ms(c[0], c[1]); o["main_waited_ms"] = std::max(0.0, t_b - t_a); }
     fetch(A, sa.out, back.p, n * 4ull); o["correct"] = memcmp(back.p, want.data(), n * 4ull) == 0; A.recycle(); B.recycle(); return o;

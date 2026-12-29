@@ -4,7 +4,7 @@
  - hidden cases (other sizes, other scenes) decide too, and one more case is drawn at random at the moment of the verdict, so that skipped work or stored answers are found
  - the criteria come from the adapter, whose hash is fixed when the judge is set up
 Verdicts: ACCEPTED REJECTED INCONCLUSIVE FAILED TO BUILD FAILED TO EXECUTE UNSUPPORTED"""
-import hashlib, json, os, random, secrets, shlex, shutil, subprocess, time
+import hashlib, json, os, random, secrets, shlex, shutil, stat, subprocess, time
 from pathlib import Path
 from . import apps, paths, sandbox
 from .pairs import decide, need
@@ -15,6 +15,20 @@ class Tampered(RuntimeError): pass
 def compilers():
     """A new compiler makes the stored builds worthless."""
     return [subprocess.run([c, '--version'], capture_output=True, text=True).stdout.split('\n')[0] for c in ('gcc', 'g++', 'clang') if shutil.which(c)]
+LARGE = 512 << 20
+def plain(f):
+    """An ordinary file of a reasonable size: a pipe would block the judge, a link could point anywhere."""
+    try: st = os.lstat(f)
+    except OSError: return False
+    return stat.S_ISREG(st.st_mode) and st.st_size <= LARGE
+def strange(d):
+    """The first link that leads out of the folder, pipe, socket or device in it, or ''."""
+    root = os.path.realpath(d)
+    for p, ds, fs in os.walk(d):
+        for n in ds+fs:
+            x = os.path.join(p, n); m = os.lstat(x).st_mode
+            if stat.S_ISLNK(m) and not (os.path.realpath(x)+'/').startswith(root+'/') or not (stat.S_ISLNK(m) or stat.S_ISREG(m) or stat.S_ISDIR(m)): return os.path.relpath(x, d)
+    return ''
 def draw(r, spec):
     """A case with random numbers: <name> in the texts of the case is replaced."""
     v = {k: str(r.randrange(lo, hi+1, step)) for k, (lo, hi, step) in spec['vars'].items()}
@@ -43,10 +57,16 @@ class Harness:
     def build(s, c, case=0, cases=None):
         """A finished folder for the candidate (from the cache when it was built before). case: number in cases, because a hidden case can change constants of the source."""
         cases = cases or s.a['cases']['tune']; cs = cases[case]; patch = cs.get('patch', []); k = s.key(c)+('-'+hashlib.sha256(json.dumps(patch).encode()).hexdigest()[:6] if patch else ''); d = s.builds/k
-        if (d/'.ok').exists(): return d, ''
-        if (d/'.failed').exists(): return None, (d/'.failed').read_text()
-        shutil.rmtree(d, ignore_errors=True); shutil.copytree(s.src, d, ignore=shutil.ignore_patterns('.git'), symlinks=False); (d/s.a['output']).unlink(missing_ok=True)
-        def fail(t): (d/'.failed').write_text(t[-3000:]); return None, t[-3000:]
+        if plain(d/'.failed'): return None, (d/'.failed').read_text()
+        if plain(d/'.ok'): return d, ''
+        shutil.rmtree(d, ignore_errors=True); shutil.copytree(s.src, d, ignore=shutil.ignore_patterns('.git'), symlinks=True); (d/s.a['output']).unlink(missing_ok=True)
+        def mark(n, t=''):        # the build may have left anything under this name, even a link to a file outside
+            f = d/n
+            if f.is_dir() and not f.is_symlink(): shutil.rmtree(f)
+            else: f.unlink(missing_ok=True)
+            with os.fdopen(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), 'w') as h: h.write(t)
+        def fail(t): mark('.failed', t[-3000:]); return None, t[-3000:]
+        if odd := strange(d): return fail(f'the folder of the program contains a link that leads out of it, a pipe or a device: {odd}')
         for f, text in (c.get('files') or {}).items():
             if f not in s.a['sources']: return fail(f'{f} is not a file that may be changed')
             sandbox.inside(f, d).write_text(text)
@@ -65,17 +85,19 @@ class Harness:
         for step in s.a['build']:
             r = sandbox.run(s.fill(step, c['dims'], cs), d, 180, 4000, ro=ro)
             if not r.ok: return fail((r.err or r.out)[:3000] or 'the build took too long')
-        (d/'.ok').touch(); return d, ''
+        odd = strange(d)
+        if odd: return fail(f'the build left something that is neither a file nor a folder inside it: {odd}')
+        mark('.ok'); return d, ''
     # ---- running
     def once(s, c, case=0, cases=None, timeout=120):
         """One run: {'ms', 'cpu_ms', 'rss_mb'} and the output's path, or {'error'}"""
         cases = cases or s.a['cases']['tune']; b, why = s.build(c, case, cases)
         if not b: return {'error': why, 'stage': 'build'}
-        d = s.dir/'runs'/f'{s.runs:06d}'; shutil.copytree(b, d, ignore=shutil.ignore_patterns('.ok')); s.dirs.append(d)       # a new folder: nothing of an earlier run is there
+        d = s.dir/'runs'/f'{s.runs:06d}'; shutil.copytree(b, d, ignore=shutil.ignore_patterns('.ok'), symlinks=True); s.dirs.append(d)       # a new folder: nothing of an earlier run is there
         while len(s.dirs) > 6: shutil.rmtree(s.dirs.pop(0), ignore_errors=True)
         out = d/s.a['output']; nonce = secrets.token_hex(16); env = {k: v for k, v in ((k, v.format(**c['dims'])) for k, v in s.a.get('env', {}).items()) if v}; s.runs += 1
         r = sandbox.run([paths.BUILD/'viour-clock', *s.fill(s.a['run'], c['dims'], cases[case])], d, timeout, 6000, tasks=4096, ro=[paths.BUILD/'viour-clock'], env=env, gpu=s.a.get('gpu', False), stdin=nonce+'\n')
-        if not r.ok or out.is_symlink() or not out.exists(): return {'error': (r.err or r.out)[-800:] or ('it took too long' if r.timed_out else 'no output was written'), 'stage': 'run'}
+        if not r.ok or not plain(out): return {'error': (r.err or r.out)[-800:] or ('it took too long' if r.timed_out else 'no output was written'), 'stage': 'run'}
         line = [x for x in r.out.splitlines() if x.startswith(nonce+' ')]
         if len(line) != 1: return {'error': 'the clock gave no result', 'stage': 'run'}
         return {**json.loads(line[0][len(nonce)+1:]), 'out': out, 'hash': sha(out)}
@@ -131,10 +153,11 @@ class Harness:
                     if 'error' in r: return {'verdict': 'FAILED TO BUILD' if r['stage'] == 'build' else 'FAILED TO EXECUTE', 'why': r['error'][:1500], 'case': f'{kind}{i}', **ev}
                     q = s.check(r, s.ref_of(kind, i)); ev['checks'].append({'case': f'{kind}{i}', **q})
                     if not q['ok']: return {'verdict': 'REJECTED', 'why': f'the output of case {kind}{i} is not right', **ev}
-            if s.a.get('random'):       # nobody can have prepared for this one: the original makes the reference now
+            fresh = []       # nobody can have prepared for these: drawn now, and the original makes the references now
+            for n in range(2 if s.a.get('random') else 0):
                 rc = [draw(random.SystemRandom(), s.a['random'])]; r0 = s.once({'dims': dict(s.default)}, 0, rc)
                 if 'error' in r0: raise RuntimeError('the original failed in the random case: '+r0['error'][:300])
-                rf = s.ref/f'random{secrets.token_hex(4)}{Path(s.a["output"]).suffix}'; shutil.copy(r0['out'], rf); r = s.once(c, 0, rc); q = s.check(r, rf) if 'out' in r else {'ok': False, 'error': r['error'][:500]}; rf.unlink(); ev['checks'].append({'case': 'random', 'drawn': rc[0], **q})
+                rf = s.ref/f'random{secrets.token_hex(4)}{Path(s.a["output"]).suffix}'; shutil.copy(r0['out'], rf); fresh.append((rc, rf)); r = s.once(c, 0, rc); q = s.check(r, rf) if 'out' in r else {'ok': False, 'error': r['error'][:500]}; ev['checks'].append({'case': f'random{n}', 'drawn': rc[0], **q})
                 if not q['ok']: return {'verdict': 'REJECTED', 'why': 'the output of a case drawn at random is not right', **ev}
             ps = []
             for kind, i in [(k, i) for k in ('tune', 'hidden') for i in range(len(s.a['cases'][k]))]:
@@ -146,9 +169,19 @@ class Harness:
                     P.append(tuple(x['ms'] for x in (v[::-1] if f else v)))
                     if until and time.monotonic() > until and n+1 >= 6: break
                 e, lo, hi = bootstrap_ratio(P); ps.append({'case': f'{kind}{i}', 'pairs': [[round(a, 2), round(b, 2)] for a, b in P], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': decide(P, min_gain if kind == 'tune' else 0)})
+            if fresh:        # the gain must be there in the cases that were never seen, too
+                P = []
+                for n in range(pairs):
+                    rc, rf = fresh[n % len(fresh)]; o = [base, c]; f = s.r.random() < .5; v = [s.once(x, 0, rc) for x in (o[::-1] if f else o)]
+                    if any('error' in x for x in v): return {'verdict': 'FAILED TO EXECUTE', 'why': 'it failed in a repeated run', **ev}
+                    if not s.check(v[0 if f else 1], rf)['ok']: return {'verdict': 'REJECTED', 'why': 'the output was wrong in a repeated run', **ev}
+                    P.append(tuple(x['ms'] for x in (v[::-1] if f else v)))
+                e, lo, hi = bootstrap_ratio(P); ps.append({'case': 'random', 'pairs': [[round(a, 2), round(b, 2)] for a, b in P], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': decide(P, 0)})
+                for _, rf in fresh: rf.unlink(missing_ok=True)
             s.verify_self(); ev['timing'] = ps; t = [p for p in ps if p['case'].startswith('tune')]; h = [p for p in ps if p['case'].startswith('hidden')]
             slow = [p['case'] for p in ps if p['verdict'] == 'slower' or p['ratio'] > 1.10]
             if slow: return {'verdict': 'REJECTED', 'why': 'slower: '+', '.join(slow), **ev}
+            if all(p['verdict'] == 'faster' for p in t) and any(p['case'] == 'random' and p['verdict'] != 'faster' for p in ps): return {'verdict': 'INCONCLUSIVE', 'why': 'faster in the known case, but not clearly in the cases drawn at random', **ev}
             if all(p['verdict'] == 'faster' for p in t): return {'verdict': 'ACCEPTED', 'why': f"correct in all cases, time x{t[0]['ratio']} (95% {t[0]['low']} to {t[0]['high']})", 'speedup': round(1/t[0]['ratio'], 3), 'also_in_hidden': [p['verdict'] for p in h], **ev}
             return {'verdict': 'INCONCLUSIVE', 'why': 'correct, but the difference is inside the uncertainty', **ev}
         except sandbox.Unavailable as e: return {'verdict': 'UNSUPPORTED', 'why': str(e), **ev}

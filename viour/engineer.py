@@ -28,12 +28,12 @@ def excerpt(text, limit):
 def patches(s, share=.4, most=4, tries=3):
     """Asks for up to `most` different changes inside a share of the time left. Fills s.files (name -> files) and s.patch_log."""
     s.patch_log = []; end = time.monotonic()+s.left()*share; src = {f: (s.h.src/f).read_text(errors='replace') for f in s.app['sources']}; room = max(4000, min(24000, int(s.worker.context*1.6)))//len(src)
-    ideas = [f"- {x['mechanism']}" for r in s.refs for x in [r['analysis']] if x['relevant'] and x['mechanism']]; hints = []
+    ideas = sorted({f"- {s.app['dims'][x['setting']]['about']}: {x['value'] or 'none'}" for r in s.refs for x in r['analysis']['suggestions'] if x['setting'] in s.app['dims']})      # only settings of the adapter: sentences made from a reference could carry somebody's orders; hints = []
     if s.profile:
         from .prior import suggest
         from .apps import space
         hints = [f"- {x['why']}" for x in suggest(s.app, space(s.app, s.f), s.profile, s.f)]
-    ctx = f"The program: {s.app['name']}, a {s.app['kind']}.\nThe machine: {s.f['cores']} cores, {s.f['threads']} threads.\n"+('Measured on this machine:\n'+'\n'.join(hints)+'\n' if hints else '')+('Ideas from references (untested):\n'+'\n'.join(ideas)+'\n' if ideas else '')+''.join(f'\nFILE: {f}\n{excerpt(t, room)}\n' for f, t in src.items()); done = []
+    ctx = f"The program: {s.app['name']}, a {s.app['kind']}.\nThe machine: {s.f['cores']} cores, {s.f['threads']} threads.\n"+('Measured on this machine:\n'+'\n'.join(hints)+'\n' if hints else '')+('Settings that references suggest (untested):\n'+'\n'.join(ideas)+'\n' if ideas else '')+''.join(f'\nFILE: {f}\n{excerpt(t, room)}\n' for f, t in src.items()); done = []
     for i in range(most):
         if time.monotonic() > end: break
         ask = 'Give one change that makes the program faster.'+(' These were already tried, choose a different idea:\n'+'\n'.join(done) if done else ''); msgs = [{'role': 'system', 'content': SYS}, {'role': 'user', 'content': ctx+'\n'+ask}]; log = {'worker': s.worker.name, 'tries': 0, 'written': 0, 'seconds': 0, 'state': 'given up'}; s.patch_log.append(log)

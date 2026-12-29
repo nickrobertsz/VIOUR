@@ -9,7 +9,7 @@ from .pairs import decide, look
 class Cancelled(RuntimeError): pass
 class Search:
     def __init__(s, folder, app, facts, budget_s, led=None, profile=None, refs=(), worker=None, patches=False, seed=1, on=None, label='', spent=0.0, tag=None):
-        s.app = app; s.f = facts; s.t0 = time.monotonic()-spent; s.end = s.t0+budget_s; s.budget = budget_s; s.led = led; s.profile = profile; s.refs = list(refs); s.worker = worker; s.patches = patches; s.r = random.Random(seed); s.label = label; s.on = on or (lambda e: None); s.cancel = False; s.h = Harness(folder, app, facts, seed); s.base = {'dims': dict(s.h.default)}; s.tried = {}; s.samples = {}; s.why = {}; s.folder = folder; s.best_at = []; s.tag = tag or time.strftime('%Y%m%d-%H%M%S'); s.files = {}; s.ck = paths.STATE/'results'/app['id']/s.tag/'checkpoint.json'; s.resumed = 0
+        s.app = app; s.f = facts; s.t0 = time.monotonic()-spent; s.end = s.t0+budget_s; s.budget = budget_s; s.led = led; s.profile = profile; s.refs = list(refs); s.worker = worker; s.patches = patches; s.r = random.Random(seed); s.label = label; s.on = on or (lambda e: None); s.cancel = False; s.h = Harness(folder, app, facts, seed); s.base = {'dims': dict(s.h.default)}; s.tried = {}; s.samples = {}; s.why = {}; s.folder = folder; s.best_at = []; s.tag = tag or time.strftime('%Y%m%d-%H%M%S'); s.files = {}; s.proof = {}; s.ck = paths.STATE/'results'/app['id']/s.tag/'checkpoint.json'; s.resumed = 0
         if s.ck.exists():        # an interrupted search goes on: what is measured stays measured, the time used counts
             j = json.loads(s.ck.read_text())
             if j['src'] == s.h.src_hash and j['budget'] == budget_s: s.samples = j['samples']; s.tried = j['tried']; s.files = j['files']; s.best_at = [tuple(x) for x in j['best_at']]; s.t0 -= j['used']; s.end = s.t0+s.budget; s.resumed = sum(map(len, s.samples.values())); events.emit('search.resumed', app=app['id'], samples=s.resumed, used=round(j['used'], 1))
@@ -45,12 +45,12 @@ class Search:
     def compare(s, a, b, least=6, most=10, share=None):
         """Paired: is b faster than a?"""
         P = []; end = time.monotonic()+(share if share else 1e9)
-        while len(P) < most and (len(P) < least or time.monotonic() < min(end, s.end)):
+        while len(P) < most and time.monotonic() < s.end and (len(P) < least or time.monotonic() < end):       # no comparison goes on after the time is over: every way has the same
             o = [a, b]; f = s.r.random() < .5; v = [s.time_of(x) for x in (o[::-1] if f else o)]
             if None in v: return 'failed', P
             P.append(tuple(v[::-1] if f else v))
             if look(len(P)) and decide(P) != 'inconclusive': break
-        return decide(P), P
+        v = decide(P); s.proof[name(b)+' <- '+name(a)] = {'verdict': v, 'pairs': len(P), 'without': name(a)}; return v, P
     def pool(s):
         sp = apps.space(s.app, s.f); singles = [((k, v),) for k, vs in sp.items() for v in vs if v != s.base['dims'][k]]; first = []; sug = []
         if s.profile:
@@ -84,21 +84,21 @@ class Search:
         if len(good) > 1:
             each = statistics.mean([statistics.median(s.samples[name(c)]) for c in good])/1e3+.08; n = max(len(good), int(s.left()*.3/each)); res = halve([name(c) for c in good], lambda k: s.time_of(by[k]) or 1e9, min(n, 6*len(good)), s.r); good = [c for c in good if name(c) in s.samples]; good.sort(key=lambda c: statistics.median(s.samples[name(c)]))
         # join: keep a change only when it helps on top of what is already there
-        s.on({'step': 'joining', 'candidates': len(good)}); best = (); stop = time.monotonic()+s.left()*.55
+        s.on({'step': 'joining', 'candidates': len(good)}); best = (); s.alone = {}; stop = time.monotonic()+s.left()*.55
         for c in good:
             if time.monotonic() > stop: break
             new = join(best, c)
             if new == best: continue
-            v, _ = s.compare(best, new)
+            v, _ = s.compare(best, new); s.alone[c] = v
             if v == 'faster': best = new; by[name(new)] = new; s.on({'kept': name(new)})
             elif v == 'failed': s.on({'dropped': name(c)})
         s.on({'step': 'taking changes away'}); kept = []
         for k in list(best):
             if len(best) < 2 or s.left() < s.budget*.12: break
-            less = tuple(x for x in best if x != k); v, P = s.compare(less, best); kept.append({'change': f'{k[0]}={k[1]}', 'still_helps': v == 'faster', 'verdict': v, 'pairs': len(P)})
+            less = tuple(x for x in best if x != k); v, P = s.compare(less, best); s.alone[(k,)] = v if v != 'inconclusive' else s.alone.get((k,), v); kept.append({'change': f'{k[0]}={k[1]}', 'still_helps': v == 'faster', 'verdict': v, 'pairs': len(P)})
             if v != 'faster' and v != 'failed': best = less
-        s.on({'step': 'independent judge', 'candidate': name(best)}); j = s.h.judge(s.cand(best), until=max(s.end, time.monotonic()+2)) if best else {'verdict': 'INCONCLUSIVE', 'why': 'nothing was found that beats the original'}
-        r = {'app': s.app['id'], 'label': s.label, 'budget_s': s.budget, 'used_s': round(time.monotonic()-s.t0, 1), 'best': [list(x) for x in best], 'best_name': name(best), 'judgement': j, 'ablation': kept, 'base_ms': round(base(), 3), 'runs': s.h.runs, 'tested': {k: {'ms': round(statistics.median(v), 3), 'n': len(v)} for k, v in s.samples.items()}, 'failed': s.tried, 'untested': s.untested, 'suggested': s.suggested, 'progress': s.best_at, 'reasons': {name(k): v for k, v in s.why.items()}, 'patches': getattr(s, 'patch_log', []), 'src_hash': s.h.src_hash, 'original': str(s.h.src), 'resumed_samples': s.resumed, 'at': time.time()}
+        s.on({'step': 'independent judge', 'candidate': name(best)}); t2 = time.monotonic(); j = s.h.judge(s.cand(best)) if best else {'verdict': 'INCONCLUSIVE', 'why': 'nothing was found that beats the original'}
+        r = {'app': s.app['id'], 'label': s.label, 'budget_s': s.budget, 'used_s': round(t2-s.t0, 1), 'judge_s': round(time.monotonic()-t2, 1), 'best': [list(x) for x in best], 'best_name': name(best), 'judgement': j, 'ablation': kept, 'base_ms': round(base(), 3), 'runs': s.h.runs, 'tested': {k: {'ms': round(statistics.median(v), 3), 'n': len(v)} for k, v in s.samples.items()}, 'failed': s.tried, 'untested': s.untested, 'suggested': s.suggested, 'progress': s.best_at, 'reasons': {name(k): v for k, v in s.why.items()}, 'patches': getattr(s, 'patch_log', []), 'src_hash': s.h.src_hash, 'original': str(s.h.src), 'resumed_samples': s.resumed, 'at': time.time()}
         s.record(r, best); return r
     def record(s, r, best):
         if s.led:
@@ -107,8 +107,10 @@ class Search:
             for ref in s.refs:       # each suggestion of a reference gets the evidence of its own runs
                 for x in ref['analysis']['suggestions']:
                     n = name(((x['setting'], x['value']),)); v = s.samples.get(n)
-                    if x.get('claim') and v:
-                        b = statistics.median(s.samples[name(())]); q = statistics.median(v)/b; keep = [x['setting'], x['value']] in r['best'] and r['judgement']['verdict'] == 'ACCEPTED'; s.led.evidence(x['claim'], 'harness', 'supports' if keep else 'no_gain' if q > .99 else 'inconclusive', s.led.experiment('suggestion', {'change': n}, {'ratio': q, 'n': len(v)}), data={'ratio': round(q, 4)})
+                    if x.get('claim') and v:        # only a paired comparison of this one change says something about it; being part of an accepted set does not
+                        q = statistics.median(v)/statistics.median(s.samples[name(())]); w = s.alone.get(((x['setting'], x['value']),)); k = {'faster': 'supports', 'slower': 'no_gain'}.get(w, 'inconclusive')
+                        if k == 'supports' and (r['judgement']['verdict'] != 'ACCEPTED' or [x['setting'], x['value']] not in r['best']): k = 'inconclusive'
+                        s.led.evidence(x['claim'], 'harness', k, s.led.experiment('suggestion', {'change': n}, {'ratio': q, 'n': len(v), 'paired': w}), data={'ratio': round(q, 4), 'paired': w})
         out = s.ck.parent; out.mkdir(parents=True, exist_ok=True); (out/'result.json').write_text(json.dumps(r, indent=1)); r['folder'] = str(out)
         if r['judgement']['verdict'] == 'ACCEPTED':
             c = s.cand(best); d, _ = s.h.build(c); shutil.rmtree(out/'optimized', ignore_errors=True); shutil.copytree(d, out/'optimized', ignore=shutil.ignore_patterns('.ok')); (out/'candidate.json').write_text(json.dumps(c, indent=1))

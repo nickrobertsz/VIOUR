@@ -1,4 +1,4 @@
-"""The local interface: standard library only, bound to 127.0.0.1. Every request needs the secret of this session (a cookie set by the first link) and an own Host and Origin, so that web pages cannot reach it.
+"""The local interface: standard library only, bound to 127.0.0.1. Every request for data needs the secret of this start in a header of its own, and an own Host and Origin, so that web pages and other local servers cannot reach it (a cookie would go to every port of this address).
 The page shows what is on disk and in the running job; closing it stops nothing."""
 import http.server, json, os, re, secrets, shutil, socketserver, threading, time, urllib.parse, webbrowser
 from pathlib import Path
@@ -77,7 +77,9 @@ def post(path, q, body):
         r = settings()['refs']; save(refs=r+[str(p)] if str(p) not in r else r); return look(p)
     if path == '/api/ref/remove': save(refs=[x for x in settings()['refs'] if x != j()['path']]); return {}
     if path == '/api/upload':          # one file of a drop: kind, group and relative path in the query; the body is the file
-        g = re.sub(r'[^\w.-]', '_', q['group'][0])[:60].strip('.') or 'drop'; root = UP/('refs' if q['kind'][0] == 'ref' else 'apps')/g; root.mkdir(parents=True, exist_ok=True); f = sandbox.inside(q['path'][0], root); f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(body); return {'root': str(root)}
+        root = UP/re.fullmatch(r'(refs|apps)/[\w-]+/[\w.-]+', q['group'][0])[0]; f = sandbox.inside(q['path'][0], sandbox.inside(root, UP)); f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(body); return {'root': str(root)}
+    if path == '/api/upload/new':      # a new folder for every drop: two drops of the same name never mix
+        x = j(); g = f"{'refs' if x['kind'] == 'ref' else 'apps'}/{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}/{re.sub(r'[^a-zA-Z0-9_.-]', '_', x['name'])[:60].strip('.') or 'drop'}"; (UP/g).mkdir(parents=True); return {'group': g}
     if path == '/api/launch': x = j(); return launch(x['id'], 'optimized' if x['which'] == 'optimized' else 'original')
     if path == '/api/restore': return restore(j()['id'])
     if path == '/api/hardware': return hardware(True)
@@ -97,23 +99,22 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(s, *a): pass
     def send(s, code, body, type_='application/json', extra=()):
         if not isinstance(body, bytes): body = json.dumps(body, default=str).encode()
-        s.send_response(code); s.send_header('Content-Type', type_); s.send_header('Content-Length', str(len(body))); s.send_header('Cache-Control', 'no-store'); s.send_header('X-Content-Type-Options', 'nosniff'); s.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
+        s.send_response(code); s.send_header('Content-Type', type_); s.send_header('Content-Length', str(len(body))); s.send_header('Cache-Control', 'no-store'); s.send_header('X-Content-Type-Options', 'nosniff'); s.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; frame-ancestors 'none'")
         for k, v in extra: s.send_header(k, v)
         s.end_headers(); s.wfile.write(body)
-    def allowed(s, write):
+    def allowed(s, data):
         ok = {f'127.0.0.1:{s.port}', f'localhost:{s.port}'}
         if s.headers.get('Host') not in ok: return False
         o = s.headers.get('Origin')
-        if (o and o not in {'http://'+x for x in ok}) or (write and s.headers.get('X-Viour') != '1'): return False
-        c = re.search(r'viour=([\w-]+)', s.headers.get('Cookie') or ''); return bool(c) and secrets.compare_digest(c[1], s.key)
+        if o and o not in {'http://'+x for x in ok}: return False
+        return not data or secrets.compare_digest((s.headers.get('X-Viour-Key') or '').encode(), s.key.encode())
     def answer(s, f):
         try: s.send(200, f())
         except (FileNotFoundError, StopIteration) as e: s.send(404, {'error': str(e) or 'not found'})
         except (ValueError, KeyError, TypeError, RuntimeError, OSError) as e: s.send(400, {'error': str(e) or repr(e)})
     def do_GET(s):
         u = urllib.parse.urlsplit(s.path); q = urllib.parse.parse_qs(u.query)
-        if u.path == '/' and secrets.compare_digest(q.get('key', [''])[0], s.key) and s.headers.get('Host') in (f'127.0.0.1:{s.port}', f'localhost:{s.port}'): return s.send(303, b'', extra=[('Location', '/'), ('Set-Cookie', f'viour={s.key}; HttpOnly; SameSite=Strict; Path=/')])
-        if not s.allowed(False): return s.send(403, b'Open the address that `viour ui` prints.', 'text/plain')
+        if not s.allowed(u.path.startswith('/api/')): return s.send(403, {'error': 'Open the address that `viour ui` prints.'})
         if u.path.startswith('/api/'):
             if u.path == '/api/picture':
                 try: d = folder_of(q['id'][0]); f = sandbox.inside(re.fullmatch(r'shown-\w+\.\w+', q['file'][0])[0], d); return s.send(200, png_of(f), 'image/png')
@@ -129,10 +130,9 @@ class H(http.server.BaseHTTPRequestHandler):
         b = s.rfile.read(n); u = urllib.parse.urlsplit(s.path); s.answer(lambda: post(u.path, urllib.parse.parse_qs(u.query), b))
 class S(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True; allow_reuse_address = True
 def serve(port=8790, browser=True):
-    f = paths.STATE/'ui.key'; H.key = f.read_text() if f.exists() else secrets.token_urlsafe(24)
-    if not f.exists(): f.touch(0o600); f.write_text(H.key)
+    H.key = secrets.token_urlsafe(24)
     try: h = S(('127.0.0.1', port), H)
     except OSError: h = S(('127.0.0.1', 0), H)
-    H.port = h.server_address[1]; url = f'http://127.0.0.1:{H.port}/?key={H.key}'; print('VIOUR:', url, flush=True); browser and threading.Timer(.4, webbrowser.open, [url]).start()
+    H.port = h.server_address[1]; url = f'http://127.0.0.1:{H.port}/#key={H.key}'; print('VIOUR:', url, flush=True); browser and threading.Timer(.4, webbrowser.open, [url]).start()
     try: h.serve_forever()
     except KeyboardInterrupt: pass

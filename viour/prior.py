@@ -1,6 +1,6 @@
 """What the machine profile suggests for a program. Only where to look first: every suggestion is measured like any other candidate."""
 def suggest(app, sp, prof, facts):
-    out = []; s = prof.get('sections', {}); c = s.get('cpu', {}); g = s.get('gpu', {}); add = lambda k, v, why: k in sp and str(v) in sp[k] and out.append({'setting': k, 'value': str(v), 'why': why}); dims = app['dims']
+    out = []; s = {k: v for k, v in prof.get('sections', {}).items() if k not in (prof.get('stale') or {})}; c = s.get('cpu', {}); g = s.get('gpu', {}); add = lambda k, v, why: k in sp and str(v) in sp[k] and out.append({'setting': k, 'value': str(v), 'why': why}); dims = app['dims']
     if c:
         if c.get('best_simd') in ('avx2', 'avx512') and c.get('simd_gflops', {}).get('scalar'): add('MARCH', '-march=native', f"{c['best_simd']} is {c['simd_gflops'][c['best_simd']]/c['simd_gflops']['scalar']:.1f} times as fast as scalar code here")
         sch = c.get('scheduling', {}).get('clustered', {}); T = facts['threads']; r = sch.get('static_over_best') or 1

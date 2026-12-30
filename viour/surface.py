@@ -33,9 +33,9 @@ def regions(samples, block, gap):
     bad = [(offset, ms, ok) for (offset, ms, ok) in samples if not ok or ms > limit]
     bad.sort(key=lambda x: x[0])
 
-    regions = []
+    regions_list = []
     if not bad:
-        return regions
+        return regions_list
 
     current_start = None
     current_end = None
@@ -52,7 +52,7 @@ def regions(samples, block, gap):
             if offset - current_end <= gap:
                 current_end = offset + block
             else:
-                regions.append({
+                regions_list.append({
                     'start': current_start,
                     'end': current_end,
                     'errors': current_errors,
@@ -68,13 +68,13 @@ def regions(samples, block, gap):
         else:
             current_slow += 1
 
-    regions.append({
+    regions_list.append({
         'start': current_start,
         'end': current_end,
         'errors': current_errors,
         'slow': current_slow,
     })
-    return regions
+    return regions_list
 
 
 def summary(samples, block, gap):
@@ -99,7 +99,7 @@ def summary(samples, block, gap):
     else:
         mb_s = None
 
-    regions = regions(samples, block, gap)
+    regions_list = regions(samples, block, gap)
 
     return {
         'blocks': len(samples),
@@ -108,5 +108,5 @@ def summary(samples, block, gap):
         'p99': p99,
         'max': max_ms,
         'mb_s': mb_s,
-        'regions': regions,
+        'regions': regions_list,
     }

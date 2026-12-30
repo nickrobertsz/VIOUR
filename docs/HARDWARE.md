@@ -56,6 +56,20 @@ Quality at 8 Mbit/s asked (8.5 to 9.3 delivered, a short film): x264 medium 33.9
 
 What follows: a program that computes with CUDA should leave video to the Intel chip, which costs CUDA nothing measurable. NVENC is the fastest encoder here, but beside CUDA both sides pay. The arithmetic kernel alone varied between 49 and 60 kernels/s from round to round, so its percentages are rough. Not measured: power, graphics (a game) at the same time, Tensor cores, other resolutions, natural film.
 
+**Where background work belongs, 2026-12-30** (`experiments/engines/secondary.py`, 5 rounds of 3 s, on mains power, profile `performance`). The number is what the main work keeps of its speed; background work ran at a fixed pace and kept it (95 % or more).
+
+| Background work | on | Game-like scene, NVIDIA | CUDA kernel | All processor threads |
+|---|---|---|---|---|
+| 1080p60 video, decoded and encoded again | processor | 100 % | 100 % | **72 %** |
+| | NVIDIA | 100 % | 100 % | 100 % |
+| | Intel graphics | 101 % | 100 % | 100 % |
+| second small 3D scene | NVIDIA | **93 %**, slowest frames 5.8 to 8.8 ms (p99) | **86 %** | 97 % |
+| | Intel graphics | 106 %, p99 6.2 ms | 104 % | 96 % |
+| neural network layer, 40 a second | processor | 102 % | 101 % | 97 % |
+| | GNA | 102 % | 100 % | 99 % |
+
+The game scene varies by about 10 % from round to round, so there only the 3D scene on the NVIDIA chip says something, and mostly through its p99. Values above 100 % are noise. What follows for speed: video never on the processor when that is busy; a second 3D program on the Intel chip when NVIDIA is busy; GNA makes little difference. The desktop needs no moving: the screen is connected to the Intel chip and KDE already draws there; on the NVIDIA chip it holds 8 MB.
+
 ## Rules
 - Everything runs in VIOUR's slice with limits for memory and time, so that the emergency stop reaches it and all its children. GPU work takes the GPU lock.
 - Sound, network, SSH and the desktop keep working. No firmware flashing, no driver replacement, no restart, no change to the boot chain.

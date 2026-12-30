@@ -1,0 +1,1147 @@
+{
+ "rounds": 5,
+ "seconds": 3.0,
+ "result": {
+  "game | video@cpu": {
+   "keeps": 0.999,
+   "each_round": [
+    0.965,
+    0.999,
+    1.009,
+    0.942,
+    1.018
+   ],
+   "pace": 1.1,
+   "p99_ms": [
+    5.81,
+    6.37
+   ]
+  },
+  "game | video@big": {
+   "keeps": 1.004,
+   "each_round": [
+    0.97,
+    0.961,
+    1.017,
+    1.108,
+    1.004
+   ],
+   "pace": 1.12,
+   "p99_ms": [
+    5.81,
+    5.77
+   ]
+  },
+  "game | video@small": {
+   "keeps": 1.01,
+   "each_round": [
+    0.929,
+    0.867,
+    1.038,
+    1.034,
+    1.01
+   ],
+   "pace": 1.12,
+   "p99_ms": [
+    5.81,
+    6.03
+   ]
+  },
+  "game | scene@big": {
+   "keeps": 0.929,
+   "each_round": [
+    0.82,
+    0.952,
+    0.921,
+    0.929,
+    0.933
+   ],
+   "pace": 1.02,
+   "p99_ms": [
+    5.81,
+    8.75
+   ]
+  },
+  "game | scene@small": {
+   "keeps": 1.055,
+   "each_round": [
+    0.94,
+    0.916,
+    1.088,
+    1.096,
+    1.055
+   ],
+   "pace": 1.0,
+   "p99_ms": [
+    5.81,
+    6.23
+   ]
+  },
+  "game | net@cpu": {
+   "keeps": 1.021,
+   "each_round": [
+    0.934,
+    1.081,
+    0.991,
+    1.057,
+    1.021
+   ],
+   "pace": null,
+   "p99_ms": [
+    5.81,
+    5.85
+   ]
+  },
+  "game | net@gna": {
+   "keeps": 1.021,
+   "each_round": [
+    0.881,
+    1.021,
+    1.026,
+    1.007,
+    1.021
+   ],
+   "pace": null,
+   "p99_ms": [
+    5.81,
+    5.88
+   ]
+  },
+  "cuda | video@cpu": {
+   "keeps": 1.001,
+   "each_round": [
+    1.008,
+    0.994,
+    0.995,
+    1.007,
+    1.001
+   ],
+   "pace": 1.1
+  },
+  "cuda | video@big": {
+   "keeps": 1.004,
+   "each_round": [
+    1.008,
+    1.0,
+    1.011,
+    1.004,
+    1.004
+   ],
+   "pace": 1.12
+  },
+  "cuda | video@small": {
+   "keeps": 1.001,
+   "each_round": [
+    1.012,
+    1.0,
+    1.001,
+    0.999,
+    1.111
+   ],
+   "pace": 1.11
+  },
+  "cuda | scene@big": {
+   "keeps": 0.864,
+   "each_round": [
+    0.871,
+    0.864,
+    0.863,
+    0.865,
+    0.861
+   ],
+   "pace": 1.0
+  },
+  "cuda | scene@small": {
+   "keeps": 1.035,
+   "each_round": [
+    1.232,
+    1.035,
+    1.003,
+    1.004,
+    1.175
+   ],
+   "pace": 1.0
+  },
+  "cuda | net@cpu": {
+   "keeps": 1.01,
+   "each_round": [
+    1.012,
+    0.995,
+    1.21,
+    1.01,
+    0.997
+   ],
+   "pace": null
+  },
+  "cuda | net@gna": {
+   "keeps": 1.002,
+   "each_round": [
+    1.007,
+    1.002,
+    0.999,
+    1.004,
+    0.996
+   ],
+   "pace": null
+  },
+  "cpu | video@cpu": {
+   "keeps": 0.723,
+   "each_round": [
+    0.751,
+    0.735,
+    0.723,
+    0.714,
+    0.722
+   ],
+   "pace": 1.1
+  },
+  "cpu | video@big": {
+   "keeps": 0.998,
+   "each_round": [
+    1.006,
+    0.998,
+    0.997,
+    0.978,
+    1.003
+   ],
+   "pace": 1.12
+  },
+  "cpu | video@small": {
+   "keeps": 1.0,
+   "each_round": [
+    1.007,
+    0.968,
+    1.001,
+    0.982,
+    1.0
+   ],
+   "pace": 1.11
+  },
+  "cpu | scene@big": {
+   "keeps": 0.972,
+   "each_round": [
+    0.996,
+    0.972,
+    0.997,
+    0.971,
+    0.959
+   ],
+   "pace": 0.95
+  },
+  "cpu | scene@small": {
+   "keeps": 0.96,
+   "each_round": [
+    0.974,
+    0.948,
+    0.991,
+    0.96,
+    0.949
+   ],
+   "pace": 0.95
+  },
+  "cpu | net@cpu": {
+   "keeps": 0.973,
+   "each_round": [
+    0.998,
+    0.973,
+    0.957,
+    0.976,
+    0.965
+   ],
+   "pace": null
+  },
+  "cpu | net@gna": {
+   "keeps": 0.994,
+   "each_round": [
+    1.029,
+    0.988,
+    0.984,
+    0.996,
+    0.994
+   ],
+   "pace": null
+  }
+ },
+ "runs": [
+  {
+   "round": 0,
+   "main": "game",
+   "task": "none",
+   "speed": 330.5599,
+   "p99_ms": 5.2236,
+   "pace": null
+  },
+  {
+   "round": 0,
+   "main": "game",
+   "task": "video@cpu",
+   "speed": 318.9083,
+   "p99_ms": 6.0984,
+   "pace": 1.109
+  },
+  {
+   "round": 0,
+   "main": "game",
+   "task": "video@big",
+   "speed": 320.625,
+   "p99_ms": 5.6844,
+   "pace": 1.121
+  },
+  {
+   "round": 0,
+   "main": "game",
+   "task": "video@small",
+   "speed": 307.1897,
+   "p99_ms": 5.8595,
+   "pace": 1.118
+  },
+  {
+   "round": 0,
+   "main": "game",
+   "task": "scene@big",
+   "speed": 271.1368,
+   "p99_ms": 8.5116,
+   "pace": 1.025
+  },
+  {
+   "round": 0,
+   "main": "game",
+   "task": "scene@small",
+   "speed": 310.6264,
+   "p99_ms": 6.0469,
+   "pace": 0.996
+  },
+  {
+   "round": 0,
+   "main": "game",
+   "task": "net@cpu",
+   "speed": 308.7789,
+   "p99_ms": 5.8457,
+   "pace": null
+  },
+  {
+   "round": 0,
+   "main": "game",
+   "task": "net@gna",
+   "speed": 291.2075,
+   "p99_ms": 6.2507,
+   "pace": null
+  },
+  {
+   "round": 0,
+   "main": "cuda",
+   "task": "none",
+   "speed": 48.8692,
+   "pace": null
+  },
+  {
+   "round": 0,
+   "main": "cuda",
+   "task": "video@cpu",
+   "speed": 49.2602,
+   "pace": 1.103
+  },
+  {
+   "round": 0,
+   "main": "cuda",
+   "task": "video@big",
+   "speed": 49.2701,
+   "pace": 1.116
+  },
+  {
+   "round": 0,
+   "main": "cuda",
+   "task": "video@small",
+   "speed": 49.4492,
+   "pace": 1.115
+  },
+  {
+   "round": 0,
+   "main": "cuda",
+   "task": "scene@big",
+   "speed": 42.5783,
+   "pace": 1.004
+  },
+  {
+   "round": 0,
+   "main": "cuda",
+   "task": "scene@small",
+   "speed": 60.216,
+   "pace": 1.0
+  },
+  {
+   "round": 0,
+   "main": "cuda",
+   "task": "net@cpu",
+   "speed": 49.472,
+   "pace": null
+  },
+  {
+   "round": 0,
+   "main": "cuda",
+   "task": "net@gna",
+   "speed": 49.2067,
+   "pace": null
+  },
+  {
+   "round": 0,
+   "main": "cpu",
+   "task": "none",
+   "speed": 4280629249.4334,
+   "pace": null
+  },
+  {
+   "round": 0,
+   "main": "cpu",
+   "task": "video@cpu",
+   "speed": 3216842175.4199,
+   "pace": 1.103
+  },
+  {
+   "round": 0,
+   "main": "cpu",
+   "task": "video@big",
+   "speed": 4304592720.9705,
+   "pace": 1.118
+  },
+  {
+   "round": 0,
+   "main": "cpu",
+   "task": "video@small",
+   "speed": 4309125449.94,
+   "pace": 1.115
+  },
+  {
+   "round": 0,
+   "main": "cpu",
+   "task": "scene@big",
+   "speed": 4263898146.9137,
+   "pace": 0.952
+  },
+  {
+   "round": 0,
+   "main": "cpu",
+   "task": "scene@small",
+   "speed": 4168310891.8811,
+   "pace": 0.952
+  },
+  {
+   "round": 0,
+   "main": "cpu",
+   "task": "net@cpu",
+   "speed": 4272930275.9632,
+   "pace": null
+  },
+  {
+   "round": 0,
+   "main": "cpu",
+   "task": "net@gna",
+   "speed": 4405379282.7623,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "game",
+   "task": "video@small",
+   "speed": 266.542,
+   "p99_ms": 11.1852,
+   "pace": 1.114
+  },
+  {
+   "round": 1,
+   "main": "game",
+   "task": "scene@big",
+   "speed": 292.8777,
+   "p99_ms": 7.2483,
+   "pace": 1.07
+  },
+  {
+   "round": 1,
+   "main": "game",
+   "task": "scene@small",
+   "speed": 281.6963,
+   "p99_ms": 6.4795,
+   "pace": 0.94
+  },
+  {
+   "round": 1,
+   "main": "game",
+   "task": "net@cpu",
+   "speed": 332.2732,
+   "p99_ms": 5.7208,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "game",
+   "task": "net@gna",
+   "speed": 313.9811,
+   "p99_ms": 6.0321,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "game",
+   "task": "none",
+   "speed": 307.4905,
+   "p99_ms": 5.6102,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "game",
+   "task": "video@cpu",
+   "speed": 307.1646,
+   "p99_ms": 6.5946,
+   "pace": 1.107
+  },
+  {
+   "round": 1,
+   "main": "game",
+   "task": "video@big",
+   "speed": 295.6457,
+   "p99_ms": 5.7746,
+   "pace": 1.121
+  },
+  {
+   "round": 1,
+   "main": "cuda",
+   "task": "video@small",
+   "speed": 49.4351,
+   "pace": 1.114
+  },
+  {
+   "round": 1,
+   "main": "cuda",
+   "task": "scene@big",
+   "speed": 42.7188,
+   "pace": 1.0
+  },
+  {
+   "round": 1,
+   "main": "cuda",
+   "task": "scene@small",
+   "speed": 51.2012,
+   "pace": 1.0
+  },
+  {
+   "round": 1,
+   "main": "cuda",
+   "task": "net@cpu",
+   "speed": 49.2184,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "cuda",
+   "task": "net@gna",
+   "speed": 49.5611,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "cuda",
+   "task": "none",
+   "speed": 49.4535,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "cuda",
+   "task": "video@cpu",
+   "speed": 49.1734,
+   "pace": 1.101
+  },
+  {
+   "round": 1,
+   "main": "cuda",
+   "task": "video@big",
+   "speed": 49.4391,
+   "pace": 1.116
+  },
+  {
+   "round": 1,
+   "main": "cpu",
+   "task": "video@small",
+   "speed": 4174476736.4351,
+   "pace": 1.115
+  },
+  {
+   "round": 1,
+   "main": "cpu",
+   "task": "scene@big",
+   "speed": 4188835194.1343,
+   "pace": 0.952
+  },
+  {
+   "round": 1,
+   "main": "cpu",
+   "task": "scene@small",
+   "speed": 4087455005.9992,
+   "pace": 0.952
+  },
+  {
+   "round": 1,
+   "main": "cpu",
+   "task": "net@cpu",
+   "speed": 4195500749.875,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "cpu",
+   "task": "net@gna",
+   "speed": 4257557073.821,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "cpu",
+   "task": "none",
+   "speed": 4311171099.1135,
+   "pace": null
+  },
+  {
+   "round": 1,
+   "main": "cpu",
+   "task": "video@cpu",
+   "speed": 3170326923.7178,
+   "pace": 1.102
+  },
+  {
+   "round": 1,
+   "main": "cpu",
+   "task": "video@big",
+   "speed": 4304649225.1291,
+   "pace": 1.115
+  },
+  {
+   "round": 2,
+   "main": "game",
+   "task": "net@cpu",
+   "speed": 288.0339,
+   "p99_ms": 8.6656,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "game",
+   "task": "net@gna",
+   "speed": 298.3531,
+   "p99_ms": 5.565,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "game",
+   "task": "none",
+   "speed": 290.6806,
+   "p99_ms": 5.8114,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "game",
+   "task": "video@cpu",
+   "speed": 293.3869,
+   "p99_ms": 6.1605,
+   "pace": 1.103
+  },
+  {
+   "round": 2,
+   "main": "game",
+   "task": "video@big",
+   "speed": 295.7025,
+   "p99_ms": 5.7925,
+   "pace": 1.121
+  },
+  {
+   "round": 2,
+   "main": "game",
+   "task": "video@small",
+   "speed": 301.6561,
+   "p99_ms": 5.923,
+   "pace": 1.117
+  },
+  {
+   "round": 2,
+   "main": "game",
+   "task": "scene@big",
+   "speed": 267.7486,
+   "p99_ms": 10.0628,
+   "pace": 1.015
+  },
+  {
+   "round": 2,
+   "main": "game",
+   "task": "scene@small",
+   "speed": 316.1232,
+   "p99_ms": 6.2308,
+   "pace": 1.011
+  },
+  {
+   "round": 2,
+   "main": "cuda",
+   "task": "net@cpu",
+   "speed": 59.7617,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "cuda",
+   "task": "net@gna",
+   "speed": 49.317,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "cuda",
+   "task": "none",
+   "speed": 49.3817,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "cuda",
+   "task": "video@cpu",
+   "speed": 49.1343,
+   "pace": 1.102
+  },
+  {
+   "round": 2,
+   "main": "cuda",
+   "task": "video@big",
+   "speed": 49.9216,
+   "pace": 1.116
+  },
+  {
+   "round": 2,
+   "main": "cuda",
+   "task": "video@small",
+   "speed": 49.4202,
+   "pace": 1.115
+  },
+  {
+   "round": 2,
+   "main": "cuda",
+   "task": "scene@big",
+   "speed": 42.6104,
+   "pace": 1.002
+  },
+  {
+   "round": 2,
+   "main": "cuda",
+   "task": "scene@small",
+   "speed": 49.5272,
+   "pace": 1.0
+  },
+  {
+   "round": 2,
+   "main": "cpu",
+   "task": "net@cpu",
+   "speed": 4090254632.7156,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "cpu",
+   "task": "net@gna",
+   "speed": 4203606185.8419,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "cpu",
+   "task": "none",
+   "speed": 4271830422.6103,
+   "pace": null
+  },
+  {
+   "round": 2,
+   "main": "cpu",
+   "task": "video@cpu",
+   "speed": 3089718380.27,
+   "pace": 1.103
+  },
+  {
+   "round": 2,
+   "main": "cpu",
+   "task": "video@big",
+   "speed": 4258739627.4203,
+   "pace": 1.118
+  },
+  {
+   "round": 2,
+   "main": "cpu",
+   "task": "video@small",
+   "speed": 4278044391.1218,
+   "pace": 1.114
+  },
+  {
+   "round": 2,
+   "main": "cpu",
+   "task": "scene@big",
+   "speed": 4258264462.8099,
+   "pace": 0.952
+  },
+  {
+   "round": 2,
+   "main": "cpu",
+   "task": "scene@small",
+   "speed": 4235468604.1861,
+   "pace": 0.952
+  },
+  {
+   "round": 3,
+   "main": "game",
+   "task": "video@cpu",
+   "speed": 275.4093,
+   "p99_ms": 7.0571,
+   "pace": 1.103
+  },
+  {
+   "round": 3,
+   "main": "game",
+   "task": "video@big",
+   "speed": 323.858,
+   "p99_ms": 5.6074,
+   "pace": 1.121
+  },
+  {
+   "round": 3,
+   "main": "game",
+   "task": "video@small",
+   "speed": 302.3545,
+   "p99_ms": 6.0258,
+   "pace": 1.117
+  },
+  {
+   "round": 3,
+   "main": "game",
+   "task": "scene@big",
+   "speed": 271.4385,
+   "p99_ms": 8.8177,
+   "pace": 1.024
+  },
+  {
+   "round": 3,
+   "main": "game",
+   "task": "scene@small",
+   "speed": 320.4779,
+   "p99_ms": 6.164,
+   "pace": 1.019
+  },
+  {
+   "round": 3,
+   "main": "game",
+   "task": "net@cpu",
+   "speed": 309.0679,
+   "p99_ms": 5.6294,
+   "pace": null
+  },
+  {
+   "round": 3,
+   "main": "game",
+   "task": "net@gna",
+   "speed": 294.2818,
+   "p99_ms": 5.8767,
+   "pace": null
+  },
+  {
+   "round": 3,
+   "main": "game",
+   "task": "none",
+   "speed": 292.3054,
+   "p99_ms": 5.9741,
+   "pace": null
+  },
+  {
+   "round": 3,
+   "main": "cuda",
+   "task": "video@cpu",
+   "speed": 49.3387,
+   "pace": 1.103
+  },
+  {
+   "round": 3,
+   "main": "cuda",
+   "task": "video@big",
+   "speed": 49.1832,
+   "pace": 1.115
+  },
+  {
+   "round": 3,
+   "main": "cuda",
+   "task": "video@small",
+   "speed": 48.9176,
+   "pace": 1.115
+  },
+  {
+   "round": 3,
+   "main": "cuda",
+   "task": "scene@big",
+   "speed": 42.3545,
+   "pace": 1.0
+  },
+  {
+   "round": 3,
+   "main": "cuda",
+   "task": "scene@small",
+   "speed": 49.1654,
+   "pace": 1.0
+  },
+  {
+   "round": 3,
+   "main": "cuda",
+   "task": "net@cpu",
+   "speed": 49.4882,
+   "pace": null
+  },
+  {
+   "round": 3,
+   "main": "cuda",
+   "task": "net@gna",
+   "speed": 49.1897,
+   "pace": null
+  },
+  {
+   "round": 3,
+   "main": "cuda",
+   "task": "none",
+   "speed": 48.9794,
+   "pace": null
+  },
+  {
+   "round": 3,
+   "main": "cpu",
+   "task": "video@cpu",
+   "speed": 3063516395.6278,
+   "pace": 1.102
+  },
+  {
+   "round": 3,
+   "main": "cpu",
+   "task": "video@big",
+   "speed": 4196273830.156,
+   "pace": 1.118
+  },
+  {
+   "round": 3,
+   "main": "cpu",
+   "task": "video@small",
+   "speed": 4211771763.7648,
+   "pace": 1.115
+  },
+  {
+   "round": 3,
+   "main": "cpu",
+   "task": "scene@big",
+   "speed": 4165933479.9707,
+   "pace": 0.952
+  },
+  {
+   "round": 3,
+   "main": "cpu",
+   "task": "scene@small",
+   "speed": 4116972706.3685,
+   "pace": 0.952
+  },
+  {
+   "round": 3,
+   "main": "cpu",
+   "task": "net@cpu",
+   "speed": 4189541394.4807,
+   "pace": null
+  },
+  {
+   "round": 3,
+   "main": "cpu",
+   "task": "net@gna",
+   "speed": 4274830022.6636,
+   "pace": null
+  },
+  {
+   "round": 3,
+   "main": "cpu",
+   "task": "none",
+   "speed": 4290584902.5162,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "game",
+   "task": "scene@big",
+   "speed": 270.2172,
+   "p99_ms": 8.7459,
+   "pace": 1.019
+  },
+  {
+   "round": 4,
+   "main": "game",
+   "task": "scene@small",
+   "speed": 305.4143,
+   "p99_ms": 6.5484,
+   "pace": 0.987
+  },
+  {
+   "round": 4,
+   "main": "game",
+   "task": "net@cpu",
+   "speed": 295.57,
+   "p99_ms": 5.8537,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "game",
+   "task": "net@gna",
+   "speed": 295.6876,
+   "p99_ms": 5.7676,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "game",
+   "task": "none",
+   "speed": 289.4773,
+   "p99_ms": 5.9219,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "game",
+   "task": "video@cpu",
+   "speed": 294.7548,
+   "p99_ms": 6.3652,
+   "pace": 1.102
+  },
+  {
+   "round": 4,
+   "main": "game",
+   "task": "video@big",
+   "speed": 290.5474,
+   "p99_ms": 6.1311,
+   "pace": 1.116
+  },
+  {
+   "round": 4,
+   "main": "game",
+   "task": "video@small",
+   "speed": 292.3368,
+   "p99_ms": 6.2061,
+   "pace": 1.115
+  },
+  {
+   "round": 4,
+   "main": "cuda",
+   "task": "scene@big",
+   "speed": 42.5608,
+   "pace": 1.002
+  },
+  {
+   "round": 4,
+   "main": "cuda",
+   "task": "scene@small",
+   "speed": 58.0511,
+   "pace": 1.003
+  },
+  {
+   "round": 4,
+   "main": "cuda",
+   "task": "net@cpu",
+   "speed": 49.2579,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "cuda",
+   "task": "net@gna",
+   "speed": 49.2148,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "cuda",
+   "task": "none",
+   "speed": 49.4261,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "cuda",
+   "task": "video@cpu",
+   "speed": 49.4882,
+   "pace": 1.1
+  },
+  {
+   "round": 4,
+   "main": "cuda",
+   "task": "video@big",
+   "speed": 49.6073,
+   "pace": 1.116
+  },
+  {
+   "round": 4,
+   "main": "cuda",
+   "task": "video@small",
+   "speed": 54.9146,
+   "pace": 1.115
+  },
+  {
+   "round": 4,
+   "main": "cpu",
+   "task": "scene@big",
+   "speed": 4042122100.7731,
+   "pace": 0.952
+  },
+  {
+   "round": 4,
+   "main": "cpu",
+   "task": "scene@small",
+   "speed": 4002599566.7389,
+   "pace": 0.952
+  },
+  {
+   "round": 4,
+   "main": "cpu",
+   "task": "net@cpu",
+   "speed": 4067622062.9895,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "cpu",
+   "task": "net@gna",
+   "speed": 4189762047.5905,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "cpu",
+   "task": "none",
+   "speed": 4216701656.1698,
+   "pace": null
+  },
+  {
+   "round": 4,
+   "main": "cpu",
+   "task": "video@cpu",
+   "speed": 3045822641.3837,
+   "pace": 1.103
+  },
+  {
+   "round": 4,
+   "main": "cpu",
+   "task": "video@big",
+   "speed": 4228536195.174,
+   "pace": 1.115
+  },
+  {
+   "round": 4,
+   "main": "cpu",
+   "task": "video@small",
+   "speed": 4217437674.9767,
+   "pace": 1.115
+  }
+ ]
+}

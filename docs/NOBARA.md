@@ -64,7 +64,10 @@ A change is a folder `patches/ID` with `patch.json`: `kind` (`module`: own sourc
 | 12,288 × 8,192 | 70 ms | 8.9 ms |
 
 - So here it is 8 to 18 times slower than one thread for jobs from 512 × 512 up. It waits for memory in 92 % of its cycles; the largest matrix arrives with about 2.9 GB/s. After its sleep (2 s without work) the first job takes about 12 ms.
-- Not measured: power, which is the reason why such a chip exists; 8-bit factors; up to 8 inputs that share one matrix, which would use each read of the memory 8 times.
+- **Better modes, same day** (`results/modes.jsonl`, all values checked): 8-bit factors halve the time; 8 inputs that share a matrix cost hardly more than one. Together 13 to 16 billion multiplications per second instead of 1.2, waiting falls from 92 % to 3 to 13 %. That is 2.7 to 3.5 times slower than one processor thread, no longer 8 to 18.
+- **The L3 cache does not help.** The chip is a part of the processor, not of the chipset, and its memory is ordinary cached memory. The same jobs with all data freshly read into the caches, or thrown out of all of them: no difference in most cases, at most about 13 % for the smallest. With one input it reads about 2.3 to 2.6 GB/s either way, so the limit is its own path to memory. This processor cannot reserve a part of the L3 for a device either (it reports control of the L2 only, and that belongs to the cores).
+- **Energy** (`results/energy.json`, 4 rounds of 10 s, whole processor package, the same large 8-bit job 40 times a second): 0.4 to 0.9 W more than doing nothing on GNA, 1.6 to 2.0 W on a processor thread, so about 3.6 times less energy for the work. For a small job 100 times a second both disappear in the noise.
+- While the driver is loaded, programs with graphics print `MESA: warning: Driver does not support the 0x9a11 PCI ID`: they take it for a graphics chip, and then leave it alone.
 - Not tested: unloading (KWin opens every graphics device, this one too, and keeps the module in use), sleep of the whole laptop, recovery after a real hang.
 - The module is loaded until the next restart and not installed.
 

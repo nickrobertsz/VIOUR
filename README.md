@@ -55,3 +55,9 @@ VIOUR can only optimise a program if it can tell a right result from a wrong one
 - [Architecture](docs/ARCHITECTURE.md)
 - [Supervision and emergency stop](docs/SUPERVISION.md)
 - [Several agents and one shared context: measurements](docs/SHARED-CONTEXT-RESULTS.md)
+
+## License
+
+[MIT](LICENSE). Two parts belong to others and keep their own license: `patches/gna` (Linux driver, GPL-2.0-only, see `patches/gna/COPYING`) and `native/include/json.hpp` (nlohmann/json, MIT).
+
+Tested on one laptop (Intel processor, NVIDIA graphics, Nobara Linux) and, for the workers, one PS4. Reports from other machines are welcome.

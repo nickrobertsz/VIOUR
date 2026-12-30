@@ -30,7 +30,7 @@ It is a library, so the adapter brings a small program that calls it. The matric
 |---|---|---|
 | add up in a local array | right at the first try | C kernel 8x4: ×0.090, ACCEPTED (0.088 to 0.091), 11 times as fast |
 | tell the compiler that arrays do not overlap (`restrict`) | right at the first try | about ×0.17; not judged, the first change is better and they do not combine |
-| copy whole columns when packing | failed four rounds of three tries or crashed; right at the first try after the task was worded precisely | none measurable |
+| copy whole columns when packing | four rounds of three tries without a usable version; right at the first try after the task was worded precisely | none measurable |
 
 With the first change and a 12x4 tile the plain C kernel reaches ×0.064 (ACCEPTED). Against the best assembler kernel the comparison is inconclusive after 21 pairs. In Campaign 01 open questions ("make it faster") gave no useful change at all.
 
@@ -43,6 +43,7 @@ With the first change and a 12x4 tile the plain C kernel reaches ×0.064 (ACCEPT
 - `fiveway --ways`: `S` simple search as in Campaign 01, `B` search, `F` with cache sizes, `C` with cache sizes and profile, `D` with references, `E` with everything.
 - Source changes of a worker run once before they count. Crashes and wrong results go back to the worker.
 - A blocked task that gets a hint continues from the version the hint speaks about.
+- The experiment with several ways crashed in its final comparison when two judges used the same folder number. Found in a small trial, fixed.
 - Judge: before it calls a program slower it takes 15 pairs. With six, two equal programs were rejected in 4.4 % of simulated verdicts, now 0.5 %. A program that is 5 % slower is noticed in 86 % (before: 89 %), one that is 12 % slower always.
 
 ## Open

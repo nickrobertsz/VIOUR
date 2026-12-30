@@ -45,7 +45,7 @@ def draw(r, spec):
 class Harness:
     def __init__(s, folder, adapter, facts, seed=1, on=None):
         s.src = Path(folder).resolve(); s.a = adapter; s.f = facts; s.r = random.Random(seed); s.on = on or (lambda e: None); s.src_hash = apps.tree_hash(s.src); s.criteria = json.dumps([{k: v for k, v in adapter.items() if k != '_file'}, *[sha(Path(adapter['_file']).parent/f) for f in adapter.get('add', {}).values()], compilers()], sort_keys=True); s.id = hashlib.sha256((s.src_hash+s.criteria+json.dumps([facts['main_gpu'], facts['threads']])).encode()).hexdigest()[:16]
-        s.dir = paths.STATE/'harness'/adapter['id']/s.id; s.ref = s.dir/'ref'; s.builds = s.dir/'builds'; s.ref.mkdir(parents=True, exist_ok=True); s.builds.mkdir(exist_ok=True); s.default = apps.default(adapter, facts); s.cmp = {}; s.runs = 0; s.dirs = []; shutil.rmtree(s.dir/'runs', ignore_errors=True)
+        s.dir = paths.STATE/'harness'/adapter['id']/s.id; s.ref = s.dir/'ref'; s.builds = s.dir/'builds'; s.ref.mkdir(parents=True, exist_ok=True); s.builds.mkdir(exist_ok=True); s.default = apps.default(adapter, facts); s.cmp = {}; s.runs = 0; s.mark = secrets.token_hex(3); s.dirs = []; shutil.rmtree(s.dir/'runs', ignore_errors=True)
     # ---- building
     def key(s, c): return hashlib.sha256(json.dumps([{k: v for k, v in c['dims'].items() if s.a['dims'][k]['stage'] != 'run'}, c.get('files') or {}], sort_keys=True).encode()).hexdigest()[:16]
     def fill(s, words, dims, case):
@@ -99,7 +99,7 @@ class Harness:
         """One run: {'ms', 'cpu_ms', 'rss_mb'} and the output's path, or {'error'}"""
         cases = cases or s.a['cases']['tune']; b, why = s.build(c, case, cases)
         if not b: return {'error': why, 'stage': 'build'}
-        d = s.dir/'runs'/f'{s.runs:06d}'; shutil.copytree(b, d, ignore=shutil.ignore_patterns('.ok'), symlinks=True); s.dirs.append(d)       # a new folder: nothing of an earlier run is there
+        d = s.dir/'runs'/f'{s.mark}-{s.runs:06d}'; shutil.copytree(b, d, ignore=shutil.ignore_patterns('.ok'), symlinks=True); s.dirs.append(d)       # a new folder: nothing of an earlier run is there
         while len(s.dirs) > 6: shutil.rmtree(s.dirs.pop(0), ignore_errors=True)
         out = d/s.a['output']; nonce = secrets.token_hex(16); env = {k: v for k, v in ((k, v.format(**c['dims'])) for k, v in s.a.get('env', {}).items()) if v}; s.runs += 1
         r = sandbox.run([paths.BUILD/'viour-clock', *s.fill(s.a['run'], c['dims'], cases[case])], d, timeout, 6000, tasks=4096, ro=[paths.BUILD/'viour-clock'], env=env, gpu=s.a.get('gpu', False), stdin=nonce+'\n')

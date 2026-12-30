@@ -1,0 +1,55 @@
+# VIOUR for the operating system: queue and findings
+
+From the owner's directive of 2026-12-30. Target: the first machine (ASUS TUF laptop, i7-11800H, Nobara 44). The method is VIOUR's own: baseline, candidates, correctness, paired measurement, rejection of regressions, evidence. The program stays general; what is special about one machine lives in `patches/` and `state/`.
+
+## Not allowed until the owner is home and says so
+
+No reboot, shutdown, kexec or scheduled reboot. No replacement of the running kernel, no loading, unloading or replacing of critical drivers. No change to the boot chain or the default entry. No removal of kernels, modules or initramfs images. No disruption of SSH, Tailscale or the network. Allowed: research, building, safe measurements, review, staging in isolation.
+
+Critical parts (kernel, modules, schedulers, memory management, GRUB, initramfs, EFI, mounting, NVIDIA modules, early boot) need a review by somebody other than the author: Claude reviews Codex, Codex reviews Claude. Dory may help with research and noncritical parts. Kernel files and module folders are never renamed to make them fit.
+
+## After a system update: `./viour.sh update`
+
+- The supervisor looks every ten minutes for changed kernels, external modules, BIOS or microcode. It acts when two looks in a row are equal, so not in the middle of an update, and never during a measurement.
+- It checks whether kernels, modules, boot files and free space belong together. What only root can read is reported as unknown.
+- It tries every change in `patches/` for every installed kernel, in the sandbox and in a folder of its own: does it fit, does it build, was it built for exactly this kernel?
+- **It installs nothing.** There is no command for that yet. Results are in `state/update/report.json`, files in `state/update/staged`.
+
+| State | Meaning |
+|---|---|
+| READY | fits, builds, reviewed, measured on this kernel; waits for the owner |
+| NEEDS NEW MEASUREMENT | fits, but the evidence is from another kernel |
+| NOT REVIEWED | no independent review of exactly this version |
+| BUILD FAILED, CONFLICT | the update has changed what it depends on |
+| ALREADY INCLUDED | the system has it now: ours can go |
+| NOT FOR THIS KERNEL, NOT FOR THIS MACHINE | left out on purpose |
+| REFUSED | the description is wrong or reaches outside its folder |
+
+A change is a folder `patches/ID` with `patch.json`: `kind` (`module`: own sources in `files/`; `source`: a `diff` against `state/sources`; `setting`: a `path` with `value` and the `default` it replaced), `author`, `critical`, `kernels` (from, up to but not including), `pci`, `review` (`by`, `verdict`, `digest`), `measured` (`kernel`, `digest`). `./viour.sh update --digest ID` prints the digest.
+
+## Boot audit, 2026-12-30 (read only)
+
+- Three usable kernels: 7.3.8-201 (running), 7.3.8-201.eac and 7.2.6-201. For each one the image under `/boot` is byte for byte the one that belongs to its modules, and every additional module was built for exactly that kernel.
+- Leftovers: an empty module folder 7.2.4-202 and an empty boot folder `9.00`. Harmless; not removed.
+- The eac kernel has no `gpu_unlock` module and no development files, and its initramfs is less than half as large as the others.
+- Secure Boot is off. 81 GB are free where the kernels are.
+- Unknown without root: boot entries, default entry, contents of the initramfs images.
+
+## GNA 2.0
+
+- The chip is there: PCI `0000:00:08.0`, `8086:9a11`, visible to the system, its registers have an address, in an IOMMU group of its own number (5). No driver is bound, and this kernel has none.
+- The driver never became part of Linux. Intel posted five versions (2021 to 2022). Intel's own kernel tree has an older form up to 6.1. Its library is archived.
+- A community port of version 5 was tested by its author on 7.3.4 with a newer chip (GNA 3.5). It names our chip, but nothing shows that it was run on one.
+- It is in `patches/gna`. Reading it brought five faults, fixed in our copy: buffers stayed mapped after a failed start; a read past the end of a buffer in GMM mode; one program's free could cancel the job of another one; a wrong job counter; a race when an object is made. **Never loaded so far.**
+- Not known yet: whether the chip works here, its speed, its power. Results of the library's software mode will never be reported as GNA.
+
+## Queue
+
+1. Finish what runs: the check of the search order, then Blender.
+2. GNA: build for the installed kernels; review by Codex; library in isolation; a test that proves hardware execution (device cycle counters and interrupts, not only right results).
+3. **With the owner:** load the module, test, measure against the processor, including the time to get data there and back.
+4. Baseline of the stock system: scheduling, memory pressure, disk, frame times, power, on the unchanged machine.
+5. Settings that can be changed and put back without a boot (sched_ext schedulers, energy preference, interrupt distribution, swap). System-wide settings only after the owner has agreed.
+6. Kernel configuration: build in isolation, start in a virtual machine. That says nothing about the real hardware.
+7. **With the owner:** first start of an own kernel, as an additional entry beside the stock kernels.
+8. Prediction with GNA, only if 3 shows a gain over the same small model on the processor.

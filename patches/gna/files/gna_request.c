@@ -129,9 +129,10 @@ static void gna_request_process(struct work_struct *work)
 
 	ret = gna_score(score_request);
 	if (ret) {
+		/* The hardware was not started, but some buffers may be mapped already. */
 		pm_runtime_put(gna_dev(gna_priv));
 		score_request->status = ret;
-		goto tail;
+		goto unmap;
 	}
 
 	score_request->drv_perf.processing = ktime_get_ns();
@@ -154,6 +155,7 @@ static void gna_request_process(struct work_struct *work)
 
 	pm_runtime_put(gna_dev(gna_priv));
 
+unmap:
 	gna_mmu_clear(gna_priv);
 
 	for (i = 0, buffer = score_request->buffer_list; i < score_request->buffer_count; i++, buffer++)

@@ -193,6 +193,10 @@ static struct drm_gem_object *gna_create_gem_object(struct drm_device *dev,
 
 	dshmem = &shmem->base;
 
+	/* before a handle exists: user space can guess it and free the object at once */
+	INIT_WORK(&shmem->work, gna_gem_obj_release_work);
+	init_waitqueue_head(&shmem->waitq);
+
 	return &dshmem->base;
 }
 

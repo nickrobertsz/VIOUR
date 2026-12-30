@@ -150,6 +150,10 @@ static int gna_copy_gmm_config(struct gna_device *gna_priv,
 
 	drmgemo = &buffer->gem->base.base;
 
+	if (sizeof(struct gna_xnn_descriptor) > drmgemo->size ||
+	    mmu_offset - memory_offset > drmgemo->size - sizeof(struct gna_xnn_descriptor))
+		return -EINVAL;
+
 	ret = drm_gem_vmap(drmgemo, &vmap);
 	if (ret)
 		return ret;

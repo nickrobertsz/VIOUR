@@ -62,13 +62,22 @@ class Run:
             except sandbox.Stopped: c and c.save(status='open'); return
             except Exception as e:      # the connection, a restart of the console: the card goes back, the worker waits
                 c and c.save(status='open'); events.emit('worker.error', worker=w.name, card=c.id if c else '', why=repr(e)[:300]); fails += 1; time.sleep(min(300, 10*2**min(fails, 5)))
+    def updates(s):
+        """Notices a system update and tries our own changes again (a thread of its own: building must not stop the heartbeat)."""
+        from . import update
+        l = update.Look()
+        while not sandbox.STOP.exists():
+            try: l.step(time.time(), machine.measuring() or sandbox.PAUSE.exists())
+            except sandbox.Stopped: return
+            except Exception as e: events.emit('update.error', why=repr(e)[:300])
+            time.sleep(30)
     def go(s):
         if sandbox.STOP.exists(): sys.exit('The emergency stop is set; `viour resume` clears it.')
         lock = open(paths.STATE/'supervisor.lock', 'a')
         import fcntl
         try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError: sys.exit('A supervisor is already running.')
-        cards.WORK.mkdir(parents=True, exist_ok=True); cards.reopen_stale(); ws = dory.workers(); th = [threading.Thread(target=s.loop, args=(ws[n],), daemon=True) for n in s.names if n in ws]; events.emit('supervisor.start', workers=s.names); [t.start() for t in th]
+        cards.WORK.mkdir(parents=True, exist_ok=True); cards.reopen_stale(); ws = dory.workers(); th = [threading.Thread(target=s.loop, args=(ws[n],), daemon=True) for n in s.names if n in ws]; events.emit('supervisor.start', workers=s.names); [t.start() for t in th]; threading.Thread(target=s.updates, daemon=True).start()
         while any(t.is_alive() for t in th) and not sandbox.STOP.exists():
             BEAT.write_text(json.dumps({'pid': os.getpid(), 't': time.time(), 'workers': s.status, 'cards': {c.id: c.state['status'] for c in cards.every()}})); time.sleep(2)
         events.emit('supervisor.end'); BEAT.write_text(json.dumps({'pid': 0, 't': time.time(), 'workers': {n: 'ended' for n in s.names}}))

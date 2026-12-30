@@ -186,8 +186,8 @@ bool gna_gem_object_put_pages_sgt(struct gna_gem_object *gnagemo)
 	struct drm_gem_shmem_object *shmem = &gnagemo->base;
 	struct drm_gem_object *drmgemo = &shmem->base;
 
-	if (!dma_resv_trylock(drmgemo->resv))
-		return false;
+	/* Worker context: wait for the lock, a skipped unmap would stay mapped for the device. */
+	dma_resv_lock(drmgemo->resv, NULL);
 
 	if (shmem->sgt) {
 		dma_unmap_sgtable(drmgemo->dev->dev, shmem->sgt,
@@ -204,7 +204,7 @@ bool gna_gem_object_put_pages_sgt(struct gna_gem_object *gnagemo)
 	return true;
 }
 
-static void gna_delete_score_requests(u32 handle, struct gna_device *gna_priv)
+static void gna_delete_score_requests(struct gna_gem_object *gnagemo, struct gna_device *gna_priv)
 {
 	struct gna_request *req, *temp_req;
 	struct list_head *reqs_list;
@@ -216,10 +216,15 @@ static void gna_delete_score_requests(u32 handle, struct gna_device *gna_priv)
 	if (!list_empty(reqs_list)) {
 		list_for_each_entry_safe(req, temp_req, reqs_list, node) {
 			for (i = 0; i < req->buffer_count; ++i) {
-				if (req->buffer_list[i].gna.handle == handle) {
+				/* the object, not its handle: handles of different files are equal numbers */
+				if (req->buffer_list[i].gem == gnagemo) {
 					list_del_init(&req->node);
-					cancel_work_sync(&req->work);
-					atomic_dec(&gna_priv->enqueued_requests);
+					if (cancel_work_sync(&req->work)) {
+						atomic_dec(&gna_priv->enqueued_requests);
+						req->status = -ECANCELED;
+						req->state = DONE;
+						wake_up_interruptible_all(&req->waitq);
+					}
 					kref_put(&req->refcount, gna_request_release);
 					break;
 				}
@@ -236,7 +241,7 @@ void gna_gem_obj_release_work(struct work_struct *work)
 
 	gnagemo = container_of(work, struct gna_gem_object, work);
 
-	gna_delete_score_requests(gnagemo->handle, to_gna_device(gnagemo->base.base.dev));
+	gna_delete_score_requests(gnagemo, to_gna_device(gnagemo->base.base.dev));
 
 	wake_up_interruptible(&gnagemo->waitq);
 }

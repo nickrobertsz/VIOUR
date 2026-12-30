@@ -22,6 +22,7 @@ def main():
     p = s.add_parser('fiveway'); p.add_argument('folder'); p.add_argument('--budget', type=int, default=60); p.add_argument('--rounds', type=int, default=5); p.add_argument('--ways', default='BCDE', help='S simple search, B search, F with cache sizes, N with cache sizes and plain rules, C with profile, D with references, E with both'); p.add_argument('--refs', nargs='*', default=[]); p.add_argument('--worker')
     p = s.add_parser('continue', help='go on with an interrupted job'); p.add_argument('id')
     p = s.add_parser('cancel'); p.add_argument('id', nargs='?')
+    p = s.add_parser('update', help='after a system update: what changed, do kernels and boot files belong together, do our changes still fit; installs nothing'); p.add_argument('--no-build', action='store_true'); p.add_argument('--digest', metavar='ID', help='the fingerprint that a review or a measurement of a change has to name')
     p = s.add_parser('jobs')
     p = s.add_parser('inspect'); p.add_argument('folder')
     a, rest = ap.parse_known_args()
@@ -52,6 +53,11 @@ def main():
     elif a.c == 'jobs':
         from . import jobs
         for i in jobs.every()[:30]: print(i, jobs.info(i)['status'])
+    elif a.c == 'update':
+        from . import machine, update
+        if a.digest: print(next(update.digest(p) for p in update.load() if p['id'] == a.digest)); return
+        if not a.no_build and machine.measuring(): sys.exit('A measurement is running. Try again later, or use --no-build.')
+        print(update.show(update.prepare(not a.no_build, lambda x: print('trying', x, flush=True))))
     elif a.c == 'inspect': from . import apps; print(json.dumps(apps.report(a.folder), indent=1))
     elif a.c == 'log':
         for r in events.read(a.n): print(line(r))

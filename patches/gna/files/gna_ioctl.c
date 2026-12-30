@@ -174,10 +174,12 @@ gna_shmem_create_with_handle(struct drm_file *file_priv,
 	 * and handle has the id what user can see.
 	 */
 	ret = drm_gem_handle_create(file_priv, &shmem->base, handle);
-	/* drop reference from allocate - handle holds it now. */
-	drm_gem_object_put(&shmem->base);
-	if (ret)
+	if (ret) {
+		drm_gem_object_put(&shmem->base);
 		return ERR_PTR(ret);
+	}
+
+	/* The caller drops the reference from allocate: another thread may close the handle at any time. */
 
 	return shmem;
 }
@@ -201,8 +203,7 @@ int gna_gem_new_ioctl(struct drm_device *dev, void *data,
 	gnagemo = to_gna_gem_obj(drmgemshm);
 	gnagemo->handle = args->out.handle;
 
-	INIT_WORK(&gnagemo->work, gna_gem_obj_release_work);
-	init_waitqueue_head(&gnagemo->waitq);
+	drm_gem_object_put(&drmgemshm->base);
 
 	return 0;
 }

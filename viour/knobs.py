@@ -10,10 +10,10 @@ def chosen(text: str) -> str:
 
 
 def choices(text: str) -> list[str]:
-    m = re.search(r'\[([^\]]*)\]', text)
-    if not m:
+    if not re.search(r'\[', text):
         return []
-    return m.group(1).split()
+    clean = re.sub(r'[\[\]]', '', text)
+    return clean.split()
 
 
 def read(patterns, root: str = '/') -> dict[str, str]:
@@ -25,7 +25,7 @@ def read(patterns, root: str = '/') -> dict[str, str]:
             if match.is_file():
                 try:
                     rel = str(match.relative_to(root))
-                    content = match.read_text(encoding='utf-8', errors='ignore')
+                    content = match.read_text(encoding='utf-8')
                     result[rel] = chosen(content)
                 except (OSError, UnicodeDecodeError):
                     continue
@@ -38,5 +38,5 @@ def differ(a: dict[str, str], b: dict[str, str]) -> dict[str, tuple]:
 
 
 def back(before: dict[str, str], now: dict[str, str]) -> list[tuple[str, str]]:
-    keys = sorted(set(before) | set(now))
-    return [(k, before[k]) for k in keys if before.get(k) != now.get(k)]
+    keys = sorted(set(before) & set(now))
+    return [(k, before[k]) for k in keys if before[k] != now[k]]

@@ -6,7 +6,12 @@ def parts(n):
     if isinstance(n, ast.BoolOp) and isinstance(n.op, ast.And):
         for v in n.values: yield from parts(v)
     else: yield n
-try: exec(compile(src, f, 'exec'), g)
+try:
+    exec(compile(src, f, 'exec'), g)
+    # Checks inside test_ functions count only when somebody calls them. For one glorious hour nobody did, and everything passed.
+    for k, v in list(g.items()):
+        if k.startswith('test_') and callable(v): v()
+    if not any(isinstance(n, ast.Assert) for n in ast.walk(ast.parse(src))): sys.exit('this test checks nothing')
 except AssertionError as e:
     tb = e.__traceback__
     while tb and tb.tb_frame.f_code.co_filename != f: tb = tb.tb_next

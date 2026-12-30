@@ -1,0 +1,1803 @@
+{
+ "kernel": "7.3.8-201.nobara.fc44.x86_64",
+ "settings": {
+  "proc/sys/kernel/sched_autogroup_enabled": "1",
+  "proc/sys/kernel/sched_cfs_bandwidth_slice_us": "5000",
+  "proc/sys/kernel/sched_deadline_period_max_us": "4194304",
+  "proc/sys/kernel/sched_deadline_period_min_us": "100",
+  "proc/sys/kernel/sched_energy_aware": "",
+  "proc/sys/kernel/sched_rr_timeslice_ms": "100",
+  "proc/sys/kernel/sched_rt_period_us": "1000000",
+  "proc/sys/kernel/sched_rt_runtime_us": "1000000",
+  "proc/sys/kernel/sched_schedstats": "0",
+  "proc/sys/kernel/sched_util_clamp_max": "1024",
+  "proc/sys/kernel/sched_util_clamp_min": "1024",
+  "proc/sys/kernel/sched_util_clamp_min_rt_default": "1024",
+  "proc/sys/vm/compaction_proactiveness": "0",
+  "proc/sys/vm/dirty_background_bytes": "0",
+  "proc/sys/vm/dirty_background_ratio": "10",
+  "proc/sys/vm/dirty_bytes": "0",
+  "proc/sys/vm/dirty_ratio": "20",
+  "proc/sys/vm/max_map_count": "16777216",
+  "proc/sys/vm/min_free_kbytes": "67584",
+  "proc/sys/vm/overcommit_memory": "0",
+  "proc/sys/vm/page-cluster": "0",
+  "proc/sys/vm/swappiness": "100",
+  "proc/sys/vm/vfs_cache_pressure": "100",
+  "proc/sys/vm/watermark_boost_factor": "0",
+  "proc/sys/vm/watermark_scale_factor": "10",
+  "sys/block/nvme0n1/queue/read_ahead_kb": "256",
+  "sys/block/nvme0n1/queue/scheduler": "none",
+  "sys/block/nvme1n1/queue/read_ahead_kb": "256",
+  "sys/block/nvme1n1/queue/scheduler": "none",
+  "sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu0/cpufreq/scaling_driver": "intel_pstate",
+  "sys/devices/system/cpu/cpu0/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu1/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu10/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu11/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu12/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu12/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu13/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu13/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu14/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu14/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu15/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu15/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu2/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu3/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu4/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu5/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu6/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu7/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu8/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference": "performance",
+  "sys/devices/system/cpu/cpu9/cpufreq/scaling_governor": "powersave",
+  "sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost": "0",
+  "sys/devices/system/cpu/intel_pstate/max_perf_pct": "100",
+  "sys/devices/system/cpu/intel_pstate/min_perf_pct": "17",
+  "sys/devices/system/cpu/intel_pstate/no_turbo": "0",
+  "sys/devices/system/cpu/intel_pstate/num_pstates": "39",
+  "sys/devices/system/cpu/intel_pstate/status": "active",
+  "sys/devices/system/cpu/intel_pstate/turbo_pct": "59",
+  "sys/firmware/acpi/platform_profile": "performance",
+  "sys/kernel/mm/lru_gen/enabled": "0x0007",
+  "sys/kernel/mm/lru_gen/min_ttl_ms": "100",
+  "sys/kernel/mm/transparent_hugepage/defrag": "defer+madvise",
+  "sys/kernel/mm/transparent_hugepage/enabled": "always",
+  "sys/kernel/mm/transparent_hugepage/hpage_pmd_size": "2097152",
+  "sys/kernel/mm/transparent_hugepage/shmem_enabled": "advise",
+  "sys/kernel/mm/transparent_hugepage/shrink_underused": "1",
+  "sys/kernel/mm/transparent_hugepage/use_zero_page": "1",
+  "sys/kernel/sched_ext/state": "disabled"
+ },
+ "settings_not_back": {},
+ "rows": [
+  {
+   "round": 0,
+   "try": "scx_lavd",
+   "new_first": false,
+   "stock": {
+    "all_threads": {
+     "steps": 14540700000,
+     "seconds": 3.0004,
+     "steps_per_s": 4846253832.82229,
+     "watts": 44.095862520431666,
+     "steps_per_joule": 109902688.27549967
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.3,
+     "sleep_us p99": 54.08,
+     "sleep_us p999": 71.24,
+     "sleep_us max": 101.83,
+     "ping_us p50": 1.14,
+     "ping_us p99": 1000.2,
+     "ping_us p999": 1000.93,
+     "ping_us max": 1005.04
+    },
+    "one_thread": {
+     "steps": 1044900000,
+     "seconds": 3.0003,
+     "steps_per_s": 348265173.4826517,
+     "watts": 15.309946123268071,
+     "steps_per_joule": 22747642.002041925
+    },
+    "wake": {
+     "sleep_us p50": 59.07,
+     "sleep_us p99": 132.52,
+     "sleep_us p999": 870.31,
+     "sleep_us max": 1435.04,
+     "ping_us p50": 1.62,
+     "ping_us p99": 2.17,
+     "ping_us p999": 52.61,
+     "ping_us max": 86.1
+    }
+   },
+   "new": {
+    "all_threads": {
+     "steps": 14326700000,
+     "seconds": 3.0004,
+     "steps_per_s": 4774930009.332089,
+     "watts": 43.229329675087634,
+     "steps_per_joule": 110455795.75766137
+    },
+    "wake_busy": {
+     "sleep_us p50": 655.16,
+     "sleep_us p99": 1803.34,
+     "sleep_us p999": 2656.5,
+     "sleep_us max": 2722.29,
+     "ping_us p50": 3.02,
+     "ping_us p99": 4.02,
+     "ping_us p999": 22.25,
+     "ping_us max": 26.29
+    },
+    "one_thread": {
+     "steps": 1039100000,
+     "seconds": 3.0002,
+     "steps_per_s": 346343577.0948604,
+     "watts": 15.951500646268228,
+     "steps_per_joule": 21712288.064627055
+    },
+    "wake": {
+     "sleep_us p50": 52.97,
+     "sleep_us p99": 77.88,
+     "sleep_us p999": 132.19,
+     "sleep_us max": 146.94,
+     "ping_us p50": 2.28,
+     "ping_us p99": 3.39,
+     "ping_us p999": 10.22,
+     "ping_us max": 104.58
+    }
+   }
+  },
+  {
+   "round": 0,
+   "try": "swappiness_60",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.942,
+     "access_us p50": 2.11,
+     "access_us p99": 5.05,
+     "access_us p999": 656.33,
+     "access_us max": 301323.78
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.713,
+     "access_us p50": 2.19,
+     "access_us p99": 5.17,
+     "access_us p999": 687.15,
+     "access_us max": 72395.01
+    }
+   }
+  },
+  {
+   "round": 0,
+   "try": "scx_bpfland",
+   "new_first": true,
+   "stock": {
+    "all_threads": {
+     "steps": 14120000000,
+     "seconds": 3.0003,
+     "steps_per_s": 4706196047.06196,
+     "watts": 42.74801157359977,
+     "steps_per_joule": 110091577.91957751
+    },
+    "wake": {
+     "sleep_us p50": 52.29,
+     "sleep_us p99": 75.07,
+     "sleep_us p999": 111.4,
+     "sleep_us max": 185.2,
+     "ping_us p50": 1.59,
+     "ping_us p99": 2.55,
+     "ping_us p999": 3.08,
+     "ping_us max": 77.61
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.23,
+     "sleep_us p99": 54.39,
+     "sleep_us p999": 874.75,
+     "sleep_us max": 1847.73,
+     "ping_us p50": 1.58,
+     "ping_us p99": 1000.14,
+     "ping_us p999": 1003.24,
+     "ping_us max": 1403.34
+    },
+    "one_thread": {
+     "steps": 1050300000,
+     "seconds": 3.0002,
+     "steps_per_s": 350076661.5558963,
+     "watts": 15.396191939309034,
+     "steps_per_joule": 22737873.29593446
+    }
+   },
+   "new": {
+    "all_threads": {
+     "steps": 14183200000,
+     "seconds": 3.0004,
+     "steps_per_s": 4727103052.926276,
+     "watts": 43.445612569378326,
+     "steps_per_joule": 108805073.13316303
+    },
+    "wake": {
+     "sleep_us p50": 59.04,
+     "sleep_us p99": 78.19,
+     "sleep_us p999": 155.67,
+     "sleep_us max": 185.98,
+     "ping_us p50": 1.79,
+     "ping_us p99": 5.47,
+     "ping_us p999": 41.92,
+     "ping_us max": 111.31
+    },
+    "wake_busy": {
+     "sleep_us p50": 53.48,
+     "sleep_us p99": 58.69,
+     "sleep_us p999": 1091.5,
+     "sleep_us max": 2086.67,
+     "ping_us p50": 4.99,
+     "ping_us p99": 1939.16,
+     "ping_us p999": 2361.55,
+     "ping_us max": 2486.82
+    },
+    "one_thread": {
+     "steps": 1042300000,
+     "seconds": 3.0002,
+     "steps_per_s": 347410172.6551563,
+     "watts": 15.947593652526477,
+     "steps_per_joule": 21784488.633501038
+    }
+   }
+  },
+  {
+   "round": 0,
+   "try": "page_cluster_3",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.815,
+     "access_us p50": 2.21,
+     "access_us p99": 5.82,
+     "access_us p999": 1172.33,
+     "access_us max": 386504.88
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.769,
+     "access_us p50": 2.08,
+     "access_us p99": 7.18,
+     "access_us p999": 616.81,
+     "access_us max": 346476.35
+    }
+   }
+  },
+  {
+   "round": 0,
+   "try": "swappiness_180",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.591,
+     "access_us p50": 2.19,
+     "access_us p99": 4.93,
+     "access_us p999": 878.05,
+     "access_us max": 248946.02
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.607,
+     "access_us p50": 2.35,
+     "access_us p99": 53.88,
+     "access_us p999": 219.56,
+     "access_us max": 189365.96
+    }
+   }
+  },
+  {
+   "round": 0,
+   "try": "power-saver",
+   "new_first": true,
+   "stock": {
+    "all_threads": {
+     "steps": 14195300000,
+     "seconds": 3.0004,
+     "steps_per_s": 4731135848.553526,
+     "watts": 42.50767833402569,
+     "steps_per_joule": 111300735.16074486
+    },
+    "wake": {
+     "sleep_us p50": 59.05,
+     "sleep_us p99": 66.26,
+     "sleep_us p999": 121.28,
+     "sleep_us max": 136.47,
+     "ping_us p50": 1.59,
+     "ping_us p99": 1.74,
+     "ping_us p999": 51.08,
+     "ping_us max": 90.53
+    },
+    "idle": {
+     "watts": 7.829524546742058
+    },
+    "one_thread": {
+     "steps": 1049900000,
+     "seconds": 3.0002,
+     "steps_per_s": 349943337.1108593,
+     "watts": 14.956350324822823,
+     "steps_per_joule": 23397642.440219104
+    }
+   },
+   "new": {
+    "all_threads": {
+     "steps": 5597700000,
+     "seconds": 3.0009,
+     "steps_per_s": 1865340397.8806357,
+     "watts": 10.955843692250243,
+     "steps_per_joule": 170259858.59948954
+    },
+    "wake": {
+     "sleep_us p50": 59.06,
+     "sleep_us p99": 72.4,
+     "sleep_us p999": 552.08,
+     "sleep_us max": 1551.61,
+     "ping_us p50": 5.88,
+     "ping_us p99": 17.25,
+     "ping_us p999": 27.92,
+     "ping_us max": 132.35
+    },
+    "idle": {
+     "watts": 5.2165243150192495
+    },
+    "one_thread": {
+     "steps": 362600000,
+     "seconds": 3.0004,
+     "steps_per_s": 120850553.2595654,
+     "watts": 5.768662325204635,
+     "steps_per_joule": 20949493.39148195
+    }
+   }
+  },
+  {
+   "round": 1,
+   "try": "power-saver",
+   "new_first": false,
+   "stock": {
+    "one_thread": {
+     "steps": 1046300000,
+     "seconds": 3.0002,
+     "steps_per_s": 348743417.1055263,
+     "watts": 15.425219675208965,
+     "steps_per_joule": 22608651.575057838
+    },
+    "wake": {
+     "sleep_us p50": 59.12,
+     "sleep_us p99": 79.57,
+     "sleep_us p999": 1214.47,
+     "sleep_us max": 1407.19,
+     "ping_us p50": 1.6,
+     "ping_us p99": 2.26,
+     "ping_us p999": 36.64,
+     "ping_us max": 102.56
+    },
+    "idle": {
+     "watts": 8.811206739308613
+    },
+    "all_threads": {
+     "steps": 13785400000,
+     "seconds": 3.0005,
+     "steps_per_s": 4594367605.3991,
+     "watts": 40.64275561226129,
+     "steps_per_joule": 113042719.08209518
+    }
+   },
+   "new": {
+    "one_thread": {
+     "steps": 361000000,
+     "seconds": 3.0005,
+     "steps_per_s": 120313281.11981335,
+     "watts": 5.876093676555596,
+     "steps_per_joule": 20475044.77333957
+    },
+    "wake": {
+     "sleep_us p50": 98.41,
+     "sleep_us p99": 168.81,
+     "sleep_us p999": 270.4,
+     "sleep_us max": 303.7,
+     "ping_us p50": 6.07,
+     "ping_us p99": 19.87,
+     "ping_us p999": 73.14,
+     "ping_us max": 111.43
+    },
+    "idle": {
+     "watts": 5.229939900927093
+    },
+    "all_threads": {
+     "steps": 5566400000,
+     "seconds": 3.0009,
+     "steps_per_s": 1854910193.608584,
+     "watts": 10.986905842166308,
+     "steps_per_joule": 168829169.9460717
+    }
+   }
+  },
+  {
+   "round": 1,
+   "try": "scx_bpfland",
+   "new_first": false,
+   "stock": {
+    "all_threads": {
+     "steps": 13869200000,
+     "seconds": 3.0004,
+     "steps_per_s": 4622450339.954673,
+     "watts": 40.70281340280354,
+     "steps_per_joule": 113565868.14306763
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.36,
+     "sleep_us p99": 56.27,
+     "sleep_us p999": 101.71,
+     "sleep_us max": 177.22,
+     "ping_us p50": 517.76,
+     "ping_us p99": 1004.44,
+     "ping_us p999": 1005.98,
+     "ping_us max": 1006.92
+    },
+    "wake": {
+     "sleep_us p50": 59.05,
+     "sleep_us p99": 66.81,
+     "sleep_us p999": 77.32,
+     "sleep_us max": 113.72,
+     "ping_us p50": 1.64,
+     "ping_us p99": 2.94,
+     "ping_us p999": 42.81,
+     "ping_us max": 99.22
+    },
+    "one_thread": {
+     "steps": 1051100000,
+     "seconds": 3.0003,
+     "steps_per_s": 350331633.5033163,
+     "watts": 15.558681032244783,
+     "steps_per_joule": 22516795.143320125
+    }
+   },
+   "new": {
+    "all_threads": {
+     "steps": 13434100000,
+     "seconds": 3.0004,
+     "steps_per_s": 4477436341.821091,
+     "watts": 38.040807212076984,
+     "steps_per_joule": 117700876.24217446
+    },
+    "wake_busy": {
+     "sleep_us p50": 53.77,
+     "sleep_us p99": 61.23,
+     "sleep_us p999": 108.21,
+     "sleep_us max": 1444.1,
+     "ping_us p50": 5.94,
+     "ping_us p99": 1936.52,
+     "ping_us p999": 2431.96,
+     "ping_us max": 2516.91
+    },
+    "wake": {
+     "sleep_us p50": 55.58,
+     "sleep_us p99": 78.17,
+     "sleep_us p999": 142.59,
+     "sleep_us max": 157.9,
+     "ping_us p50": 1.72,
+     "ping_us p99": 5.52,
+     "ping_us p999": 76.03,
+     "ping_us max": 96.45
+    },
+    "one_thread": {
+     "steps": 1046700000,
+     "seconds": 3.0004,
+     "steps_per_s": 348853486.20183975,
+     "watts": 15.809796677848187,
+     "steps_per_joule": 22065652.91827149
+    }
+   }
+  },
+  {
+   "round": 1,
+   "try": "swappiness_60",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.96,
+     "access_us p50": 2.21,
+     "access_us p99": 5.72,
+     "access_us p999": 1183.38,
+     "access_us max": 401935.54
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.928,
+     "access_us p50": 2.23,
+     "access_us p99": 16.96,
+     "access_us p999": 1289.97,
+     "access_us max": 404548.83
+    }
+   }
+  },
+  {
+   "round": 1,
+   "try": "swappiness_180",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 2.041,
+     "access_us p50": 2.09,
+     "access_us p99": 59.51,
+     "access_us p999": 171.33,
+     "access_us max": 305885.62
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.934,
+     "access_us p50": 2.18,
+     "access_us p99": 54.53,
+     "access_us p999": 1128.84,
+     "access_us max": 409634.26
+    }
+   }
+  },
+  {
+   "round": 1,
+   "try": "page_cluster_3",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 2.254,
+     "access_us p50": 2.22,
+     "access_us p99": 59.77,
+     "access_us p999": 1143.11,
+     "access_us max": 367952.25
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.723,
+     "access_us p50": 2.21,
+     "access_us p99": 5.11,
+     "access_us p999": 1031.12,
+     "access_us max": 261575.09
+    }
+   }
+  },
+  {
+   "round": 1,
+   "try": "scx_lavd",
+   "new_first": true,
+   "stock": {
+    "one_thread": {
+     "steps": 1049800000,
+     "seconds": 3.0002,
+     "steps_per_s": 349910005.99960005,
+     "watts": 15.256734399411457,
+     "steps_per_joule": 22934790.423637327
+    },
+    "wake": {
+     "sleep_us p50": 58.97,
+     "sleep_us p99": 65.74,
+     "sleep_us p999": 112.1,
+     "sleep_us max": 176.03,
+     "ping_us p50": 1.56,
+     "ping_us p99": 2.41,
+     "ping_us p999": 7.31,
+     "ping_us max": 95.23
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.24,
+     "sleep_us p99": 53.69,
+     "sleep_us p999": 623.04,
+     "sleep_us max": 2306.89,
+     "ping_us p50": 409.42,
+     "ping_us p99": 1001.2,
+     "ping_us p999": 1005.84,
+     "ping_us max": 1987.1
+    },
+    "all_threads": {
+     "steps": 13841400000,
+     "seconds": 3.0003,
+     "steps_per_s": 4613338666.133387,
+     "watts": 40.5991138044154,
+     "steps_per_joule": 113631511.47480607
+    }
+   },
+   "new": {
+    "one_thread": {
+     "steps": 1047800000,
+     "seconds": 3.0001,
+     "steps_per_s": 349255024.8325056,
+     "watts": 14.903501681321918,
+     "steps_per_joule": 23434427.17695102
+    },
+    "wake": {
+     "sleep_us p50": 61.64,
+     "sleep_us p99": 124.16,
+     "sleep_us p999": 2362.4,
+     "sleep_us max": 4361.29,
+     "ping_us p50": 2.29,
+     "ping_us p99": 3.73,
+     "ping_us p999": 36.6,
+     "ping_us max": 86.23
+    },
+    "wake_busy": {
+     "sleep_us p50": 981.42,
+     "sleep_us p99": 2981.04,
+     "sleep_us p999": 3096.27,
+     "sleep_us max": 3983.39,
+     "ping_us p50": 3.05,
+     "ping_us p99": 3.85,
+     "ping_us p999": 23.37,
+     "ping_us max": 294.87
+    },
+    "all_threads": {
+     "steps": 13774500000,
+     "seconds": 3.0003,
+     "steps_per_s": 4591040895.910409,
+     "watts": 40.66556218670186,
+     "steps_per_joule": 112897514.4824565
+    }
+   }
+  },
+  {
+   "round": 2,
+   "try": "scx_lavd",
+   "new_first": false,
+   "stock": {
+    "wake_busy": {
+     "sleep_us p50": 52.31,
+     "sleep_us p99": 54.14,
+     "sleep_us p999": 71.18,
+     "sleep_us max": 89.62,
+     "ping_us p50": 483.09,
+     "ping_us p99": 1000.41,
+     "ping_us p999": 1004.2,
+     "ping_us max": 1229.79
+    },
+    "all_threads": {
+     "steps": 13799800000,
+     "seconds": 3.0004,
+     "steps_per_s": 4599320090.654579,
+     "watts": 40.25619848618311,
+     "steps_per_joule": 114251227.47825222
+    },
+    "one_thread": {
+     "steps": 1047200000,
+     "seconds": 3.0002,
+     "steps_per_s": 349043397.10685956,
+     "watts": 15.865375053650961,
+     "steps_per_joule": 22000324.349504568
+    },
+    "wake": {
+     "sleep_us p50": 127.65,
+     "sleep_us p99": 191.09,
+     "sleep_us p999": 231.28,
+     "sleep_us max": 246.96,
+     "ping_us p50": 1.66,
+     "ping_us p99": 2.64,
+     "ping_us p999": 62.28,
+     "ping_us max": 108.6
+    }
+   },
+   "new": {
+    "wake_busy": {
+     "sleep_us p50": 674.61,
+     "sleep_us p99": 1699.54,
+     "sleep_us p999": 2675.82,
+     "sleep_us max": 2679.14,
+     "ping_us p50": 3.02,
+     "ping_us p99": 3.78,
+     "ping_us p999": 12.55,
+     "ping_us max": 36.07
+    },
+    "all_threads": {
+     "steps": 13837100000,
+     "seconds": 3.0004,
+     "steps_per_s": 4611751766.431143,
+     "watts": 40.46761894661329,
+     "steps_per_joule": 113961529.89666067
+    },
+    "one_thread": {
+     "steps": 1044000000,
+     "seconds": 3.0002,
+     "steps_per_s": 347976801.54656357,
+     "watts": 15.60567080335062,
+     "steps_per_joule": 22298099.57748507
+    },
+    "wake": {
+     "sleep_us p50": 61.83,
+     "sleep_us p99": 90.48,
+     "sleep_us p999": 147.28,
+     "sleep_us max": 172.51,
+     "ping_us p50": 2.37,
+     "ping_us p99": 3.85,
+     "ping_us p999": 17.02,
+     "ping_us max": 68.0
+    }
+   }
+  },
+  {
+   "round": 2,
+   "try": "power-saver",
+   "new_first": true,
+   "stock": {
+    "wake": {
+     "sleep_us p50": 59.0,
+     "sleep_us p99": 65.85,
+     "sleep_us p999": 72.18,
+     "sleep_us max": 118.73,
+     "ping_us p50": 1.58,
+     "ping_us p99": 1.89,
+     "ping_us p999": 6.3,
+     "ping_us max": 103.43
+    },
+    "all_threads": {
+     "steps": 14142700000,
+     "seconds": 3.0004,
+     "steps_per_s": 4713604852.686309,
+     "watts": 42.089413714021155,
+     "steps_per_joule": 111990271.10981296
+    },
+    "idle": {
+     "watts": 7.573497718219564
+    },
+    "one_thread": {
+     "steps": 1049500000,
+     "seconds": 3.0003,
+     "steps_per_s": 349798353.4979835,
+     "watts": 15.045969774677427,
+     "steps_per_joule": 23248641.24655487
+    }
+   },
+   "new": {
+    "wake": {
+     "sleep_us p50": 59.09,
+     "sleep_us p99": 83.91,
+     "sleep_us p999": 155.75,
+     "sleep_us max": 204.15,
+     "ping_us p50": 5.11,
+     "ping_us p99": 13.48,
+     "ping_us p999": 24.76,
+     "ping_us max": 107.94
+    },
+    "all_threads": {
+     "steps": 5594200000,
+     "seconds": 3.0008,
+     "steps_per_s": 1864236203.679019,
+     "watts": 10.992312234671019,
+     "steps_per_joule": 169594546.06820604
+    },
+    "idle": {
+     "watts": 5.10293934499144
+    },
+    "one_thread": {
+     "steps": 362400000,
+     "seconds": 3.0008,
+     "steps_per_s": 120767795.25459878,
+     "watts": 6.0136156611192275,
+     "steps_per_joule": 20082393.365345534
+    }
+   }
+  },
+  {
+   "round": 2,
+   "try": "scx_bpfland",
+   "new_first": true,
+   "stock": {
+    "wake_busy": {
+     "sleep_us p50": 52.32,
+     "sleep_us p99": 55.92,
+     "sleep_us p999": 610.41,
+     "sleep_us max": 711.33,
+     "ping_us p50": 460.49,
+     "ping_us p99": 1004.14,
+     "ping_us p999": 1005.78,
+     "ping_us max": 1006.88
+    },
+    "one_thread": {
+     "steps": 1050100000,
+     "seconds": 3.0002,
+     "steps_per_s": 350009999.3333778,
+     "watts": 15.205781649388145,
+     "steps_per_joule": 23018218.16226472
+    },
+    "all_threads": {
+     "steps": 13570600000,
+     "seconds": 3.0004,
+     "steps_per_s": 4522930275.963205,
+     "watts": 38.89466771937812,
+     "steps_per_joule": 116286641.36163294
+    },
+    "wake": {
+     "sleep_us p50": 59.07,
+     "sleep_us p99": 66.99,
+     "sleep_us p999": 146.82,
+     "sleep_us max": 151.1,
+     "ping_us p50": 1.35,
+     "ping_us p99": 2.05,
+     "ping_us p999": 5.39,
+     "ping_us max": 92.2
+    }
+   },
+   "new": {
+    "wake_busy": {
+     "sleep_us p50": 53.57,
+     "sleep_us p99": 63.72,
+     "sleep_us p999": 1951.66,
+     "sleep_us max": 1952.8,
+     "ping_us p50": 5.42,
+     "ping_us p99": 1954.76,
+     "ping_us p999": 2295.74,
+     "ping_us max": 2433.18
+    },
+    "one_thread": {
+     "steps": 1048900000,
+     "seconds": 3.0003,
+     "steps_per_s": 349598373.4959837,
+     "watts": 15.619813984116309,
+     "steps_per_joule": 22381724.510387134
+    },
+    "all_threads": {
+     "steps": 13628700000,
+     "seconds": 3.0004,
+     "steps_per_s": 4542294360.7519,
+     "watts": 39.23519008901337,
+     "steps_per_joule": 115770927.84428313
+    },
+    "wake": {
+     "sleep_us p50": 59.01,
+     "sleep_us p99": 91.97,
+     "sleep_us p999": 147.53,
+     "sleep_us max": 164.86,
+     "ping_us p50": 1.75,
+     "ping_us p99": 3.18,
+     "ping_us p999": 50.29,
+     "ping_us max": 91.11
+    }
+   }
+  },
+  {
+   "round": 2,
+   "try": "swappiness_60",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.863,
+     "access_us p50": 2.21,
+     "access_us p99": 5.38,
+     "access_us p999": 726.6,
+     "access_us max": 296472.92
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 2.012,
+     "access_us p50": 2.08,
+     "access_us p99": 5.9,
+     "access_us p999": 1114.27,
+     "access_us max": 276599.14
+    }
+   }
+  },
+  {
+   "round": 2,
+   "try": "page_cluster_3",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 2.063,
+     "access_us p50": 2.11,
+     "access_us p99": 59.5,
+     "access_us p999": 792.55,
+     "access_us max": 361891.04
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 2.229,
+     "access_us p50": 2.06,
+     "access_us p99": 63.2,
+     "access_us p999": 651.54,
+     "access_us max": 376155.89
+    }
+   }
+  },
+  {
+   "round": 2,
+   "try": "swappiness_180",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 2.519,
+     "access_us p50": 2.29,
+     "access_us p99": 60.37,
+     "access_us p999": 1072.83,
+     "access_us max": 251420.18
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.963,
+     "access_us p50": 2.14,
+     "access_us p99": 59.8,
+     "access_us p999": 375.49,
+     "access_us max": 250677.68
+    }
+   }
+  },
+  {
+   "round": 3,
+   "try": "scx_bpfland",
+   "new_first": false,
+   "stock": {
+    "all_threads": {
+     "steps": 14159300000,
+     "seconds": 3.0005,
+     "steps_per_s": 4718980169.971671,
+     "watts": 42.21033704053216,
+     "steps_per_joule": 111796789.62146893
+    },
+    "one_thread": {
+     "steps": 1045400000,
+     "seconds": 3.0001,
+     "steps_per_s": 348455051.4982834,
+     "watts": 15.347347183586983,
+     "steps_per_joule": 22704578.66952629
+    },
+    "wake": {
+     "sleep_us p50": 59.04,
+     "sleep_us p99": 66.58,
+     "sleep_us p999": 102.36,
+     "sleep_us max": 161.0,
+     "ping_us p50": 1.58,
+     "ping_us p99": 2.52,
+     "ping_us p999": 55.15,
+     "ping_us max": 88.44
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.31,
+     "sleep_us p99": 54.42,
+     "sleep_us p999": 415.8,
+     "sleep_us max": 667.85,
+     "ping_us p50": 517.46,
+     "ping_us p99": 1001.27,
+     "ping_us p999": 1005.47,
+     "ping_us max": 1455.4
+    }
+   },
+   "new": {
+    "all_threads": {
+     "steps": 14034700000,
+     "seconds": 3.0005,
+     "steps_per_s": 4677453757.707048,
+     "watts": 41.66460509329693,
+     "steps_per_joule": 112264444.77832253
+    },
+    "one_thread": {
+     "steps": 1050600000,
+     "seconds": 3.0003,
+     "steps_per_s": 350164983.5016498,
+     "watts": 15.25905122265428,
+     "steps_per_joule": 22948018.090520527
+    },
+    "wake": {
+     "sleep_us p50": 52.34,
+     "sleep_us p99": 73.78,
+     "sleep_us p999": 147.52,
+     "sleep_us max": 168.0,
+     "ping_us p50": 1.7,
+     "ping_us p99": 5.41,
+     "ping_us p999": 70.92,
+     "ping_us max": 92.97
+    },
+    "wake_busy": {
+     "sleep_us p50": 53.51,
+     "sleep_us p99": 56.9,
+     "sleep_us p999": 799.96,
+     "sleep_us max": 1798.81,
+     "ping_us p50": 5.05,
+     "ping_us p99": 1941.26,
+     "ping_us p999": 2168.66,
+     "ping_us max": 2496.41
+    }
+   }
+  },
+  {
+   "round": 3,
+   "try": "swappiness_180",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.931,
+     "access_us p50": 2.2,
+     "access_us p99": 59.24,
+     "access_us p999": 977.99,
+     "access_us max": 359966.85
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.943,
+     "access_us p50": 2.02,
+     "access_us p99": 5.04,
+     "access_us p999": 1027.03,
+     "access_us max": 300969.14
+    }
+   }
+  },
+  {
+   "round": 3,
+   "try": "page_cluster_3",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.922,
+     "access_us p50": 2.17,
+     "access_us p99": 59.45,
+     "access_us p999": 439.0,
+     "access_us max": 372218.14
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 2.214,
+     "access_us p50": 2.2,
+     "access_us p99": 5.75,
+     "access_us p999": 1267.25,
+     "access_us max": 204520.91
+    }
+   }
+  },
+  {
+   "round": 3,
+   "try": "swappiness_60",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 2.193,
+     "access_us p50": 2.17,
+     "access_us p99": 59.87,
+     "access_us p999": 1160.74,
+     "access_us max": 378936.89
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 2.087,
+     "access_us p50": 2.01,
+     "access_us p99": 59.63,
+     "access_us p999": 613.62,
+     "access_us max": 367741.7
+    }
+   }
+  },
+  {
+   "round": 3,
+   "try": "scx_lavd",
+   "new_first": true,
+   "stock": {
+    "wake_busy": {
+     "sleep_us p50": 52.25,
+     "sleep_us p99": 56.99,
+     "sleep_us p999": 1094.22,
+     "sleep_us max": 1401.53,
+     "ping_us p50": 517.75,
+     "ping_us p99": 1000.61,
+     "ping_us p999": 1003.78,
+     "ping_us max": 1006.5
+    },
+    "wake": {
+     "sleep_us p50": 58.99,
+     "sleep_us p99": 66.88,
+     "sleep_us p999": 429.69,
+     "sleep_us max": 1428.88,
+     "ping_us p50": 1.48,
+     "ping_us p99": 3.08,
+     "ping_us p999": 57.53,
+     "ping_us max": 97.29
+    },
+    "one_thread": {
+     "steps": 1047800000,
+     "seconds": 3.0002,
+     "steps_per_s": 349243383.774415,
+     "watts": 15.292579706589825,
+     "steps_per_joule": 22837440.803000703
+    },
+    "all_threads": {
+     "steps": 13964500000,
+     "seconds": 3.0004,
+     "steps_per_s": 4654212771.630449,
+     "watts": 41.510917327448134,
+     "steps_per_joule": 112120210.08634658
+    }
+   },
+   "new": {
+    "wake_busy": {
+     "sleep_us p50": 392.84,
+     "sleep_us p99": 1955.2,
+     "sleep_us p999": 3031.62,
+     "sleep_us max": 4241.38,
+     "ping_us p50": 3.0,
+     "ping_us p99": 5.64,
+     "ping_us p999": 12.4,
+     "ping_us max": 63.41
+    },
+    "wake": {
+     "sleep_us p50": 55.22,
+     "sleep_us p99": 81.24,
+     "sleep_us p999": 124.78,
+     "sleep_us max": 148.69,
+     "ping_us p50": 2.39,
+     "ping_us p99": 2.84,
+     "ping_us p999": 4.32,
+     "ping_us max": 14.71
+    },
+    "one_thread": {
+     "steps": 1044100000,
+     "seconds": 3.0003,
+     "steps_per_s": 347998533.4799853,
+     "watts": 15.513025682772957,
+     "steps_per_joule": 22432666.624566592
+    },
+    "all_threads": {
+     "steps": 14042900000,
+     "seconds": 3.0004,
+     "steps_per_s": 4680342620.983869,
+     "watts": 41.877685170431654,
+     "steps_per_joule": 111762209.44247635
+    }
+   }
+  },
+  {
+   "round": 3,
+   "try": "power-saver",
+   "new_first": false,
+   "stock": {
+    "one_thread": {
+     "steps": 1046300000,
+     "seconds": 3.0002,
+     "steps_per_s": 348743417.1055263,
+     "watts": 15.301770621601808,
+     "steps_per_joule": 22791049.854923222
+    },
+    "all_threads": {
+     "steps": 14072400000,
+     "seconds": 3.0004,
+     "steps_per_s": 4690174643.380882,
+     "watts": 41.619789427631055,
+     "steps_per_joule": 112690974.84349865
+    },
+    "idle": {
+     "watts": 8.433964389082993
+    },
+    "wake": {
+     "sleep_us p50": 80.75,
+     "sleep_us p99": 193.67,
+     "sleep_us p999": 235.53,
+     "sleep_us max": 245.26,
+     "ping_us p50": 1.59,
+     "ping_us p99": 1.87,
+     "ping_us p999": 3.97,
+     "ping_us max": 92.32
+    }
+   },
+   "new": {
+    "one_thread": {
+     "steps": 362200000,
+     "seconds": 3.0009,
+     "steps_per_s": 120697124.1960745,
+     "watts": 5.705924604474108,
+     "steps_per_joule": 21152947.60492172
+    },
+    "all_threads": {
+     "steps": 5689900000,
+     "seconds": 3.0009,
+     "steps_per_s": 1896064513.9791396,
+     "watts": 11.057166080140531,
+     "steps_per_joule": 171478342.6636422
+    },
+    "idle": {
+     "watts": 4.972618634854639
+    },
+    "wake": {
+     "sleep_us p50": 68.56,
+     "sleep_us p99": 126.91,
+     "sleep_us p999": 918.46,
+     "sleep_us max": 1394.11,
+     "ping_us p50": 6.32,
+     "ping_us p99": 18.15,
+     "ping_us p999": 47.14,
+     "ping_us max": 141.69
+    }
+   }
+  },
+  {
+   "round": 4,
+   "try": "swappiness_60",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 2.289,
+     "access_us p50": 2.12,
+     "access_us p99": 61.7,
+     "access_us p999": 478.82,
+     "access_us max": 326004.12
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 2.289,
+     "access_us p50": 2.17,
+     "access_us p99": 62.46,
+     "access_us p999": 1005.84,
+     "access_us max": 400188.06
+    }
+   }
+  },
+  {
+   "round": 4,
+   "try": "power-saver",
+   "new_first": true,
+   "stock": {
+    "one_thread": {
+     "steps": 1051100000,
+     "seconds": 3.0004,
+     "steps_per_s": 350319957.33902144,
+     "watts": 14.9388429655538,
+     "steps_per_joule": 23450273.76931361
+    },
+    "all_threads": {
+     "steps": 13760000000,
+     "seconds": 3.0004,
+     "steps_per_s": 4586055192.640982,
+     "watts": 39.74921554659931,
+     "steps_per_joule": 115374734.55959398
+    },
+    "idle": {
+     "watts": 7.5358392364020235
+    },
+    "wake": {
+     "sleep_us p50": 58.95,
+     "sleep_us p99": 67.12,
+     "sleep_us p999": 143.52,
+     "sleep_us max": 163.72,
+     "ping_us p50": 1.36,
+     "ping_us p99": 2.61,
+     "ping_us p999": 63.64,
+     "ping_us max": 120.79
+    }
+   },
+   "new": {
+    "one_thread": {
+     "steps": 364200000,
+     "seconds": 3.0003,
+     "steps_per_s": 121387861.2138786,
+     "watts": 5.7798956797380265,
+     "steps_per_joule": 21001739.121246647
+    },
+    "all_threads": {
+     "steps": 5622800000,
+     "seconds": 3.001,
+     "steps_per_s": 1873642119.2935688,
+     "watts": 11.083809647911306,
+     "steps_per_joule": 169043152.02189064
+    },
+    "idle": {
+     "watts": 5.2859886501120394
+    },
+    "wake": {
+     "sleep_us p50": 59.09,
+     "sleep_us p99": 83.1,
+     "sleep_us p999": 918.26,
+     "sleep_us max": 1218.63,
+     "ping_us p50": 5.78,
+     "ping_us p99": 16.36,
+     "ping_us p999": 75.84,
+     "ping_us max": 81.78
+    }
+   }
+  },
+  {
+   "round": 4,
+   "try": "page_cluster_3",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.708,
+     "access_us p50": 2.11,
+     "access_us p99": 58.73,
+     "access_us p999": 187.22,
+     "access_us max": 234178.2
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.795,
+     "access_us p50": 2.22,
+     "access_us p99": 59.08,
+     "access_us p999": 1302.69,
+     "access_us max": 155604.15
+    }
+   }
+  },
+  {
+   "round": 4,
+   "try": "scx_lavd",
+   "new_first": false,
+   "stock": {
+    "all_threads": {
+     "steps": 13910000000,
+     "seconds": 3.0004,
+     "steps_per_s": 4636048526.863085,
+     "watts": 41.09534114556918,
+     "steps_per_joule": 112812021.93798882
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.34,
+     "sleep_us p99": 55.88,
+     "sleep_us p999": 586.46,
+     "sleep_us max": 1586.11,
+     "ping_us p50": 115.99,
+     "ping_us p99": 1000.9,
+     "ping_us p999": 1006.12,
+     "ping_us max": 1008.88
+    },
+    "wake": {
+     "sleep_us p50": 58.98,
+     "sleep_us p99": 65.14,
+     "sleep_us p999": 120.22,
+     "sleep_us max": 167.38,
+     "ping_us p50": 1.58,
+     "ping_us p99": 3.02,
+     "ping_us p999": 15.77,
+     "ping_us max": 91.46
+    },
+    "one_thread": {
+     "steps": 1050700000,
+     "seconds": 3.0002,
+     "steps_per_s": 350209986.0009333,
+     "watts": 15.115380892975088,
+     "steps_per_joule": 23169114.194382906
+    }
+   },
+   "new": {
+    "all_threads": {
+     "steps": 13911800000,
+     "seconds": 3.0004,
+     "steps_per_s": 4636648446.873751,
+     "watts": 41.15050209202473,
+     "steps_per_joule": 112675379.6710628
+    },
+    "wake_busy": {
+     "sleep_us p50": 727.05,
+     "sleep_us p99": 1847.54,
+     "sleep_us p999": 2728.58,
+     "sleep_us max": 2732.06,
+     "ping_us p50": 3.15,
+     "ping_us p99": 5.62,
+     "ping_us p999": 12.44,
+     "ping_us max": 42.73
+    },
+    "wake": {
+     "sleep_us p50": 61.65,
+     "sleep_us p99": 76.97,
+     "sleep_us p999": 141.59,
+     "sleep_us max": 151.06,
+     "ping_us p50": 2.38,
+     "ping_us p99": 3.53,
+     "ping_us p999": 6.71,
+     "ping_us max": 12.58
+    },
+    "one_thread": {
+     "steps": 1044900000,
+     "seconds": 3.0003,
+     "steps_per_s": 348265173.4826517,
+     "watts": 15.550702406820434,
+     "steps_per_joule": 22395462.556720585
+    }
+   }
+  },
+  {
+   "round": 4,
+   "try": "swappiness_180",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 2.075,
+     "access_us p50": 2.01,
+     "access_us p99": 62.1,
+     "access_us p999": 727.64,
+     "access_us max": 320114.53
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.984,
+     "access_us p50": 2.03,
+     "access_us p99": 11.98,
+     "access_us p999": 1083.51,
+     "access_us max": 345311.33
+    }
+   }
+  },
+  {
+   "round": 4,
+   "try": "scx_bpfland",
+   "new_first": true,
+   "stock": {
+    "one_thread": {
+     "steps": 1051200000,
+     "seconds": 3.0002,
+     "steps_per_s": 350376641.5572295,
+     "watts": 15.12542475145919,
+     "steps_per_joule": 23164747.259307723
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.3,
+     "sleep_us p99": 54.13,
+     "sleep_us p999": 708.1,
+     "sleep_us max": 1096.11,
+     "ping_us p50": 1.65,
+     "ping_us p99": 1000.37,
+     "ping_us p999": 1003.03,
+     "ping_us max": 1509.59
+    },
+    "all_threads": {
+     "steps": 13792300000,
+     "seconds": 3.0004,
+     "steps_per_s": 4596820423.943474,
+     "watts": 40.319599478449774,
+     "steps_per_joule": 114009575.57627541
+    },
+    "wake": {
+     "sleep_us p50": 53.91,
+     "sleep_us p99": 103.78,
+     "sleep_us p999": 130.3,
+     "sleep_us max": 149.04,
+     "ping_us p50": 1.66,
+     "ping_us p99": 1.95,
+     "ping_us p999": 37.1,
+     "ping_us max": 117.14
+    }
+   },
+   "new": {
+    "one_thread": {
+     "steps": 1047500000,
+     "seconds": 3.0002,
+     "steps_per_s": 349143390.4406373,
+     "watts": 15.801864273816404,
+     "steps_per_joule": 22095075.896783
+    },
+    "wake_busy": {
+     "sleep_us p50": 53.52,
+     "sleep_us p99": 61.77,
+     "sleep_us p999": 913.47,
+     "sleep_us max": 1912.7,
+     "ping_us p50": 5.31,
+     "ping_us p99": 2045.42,
+     "ping_us p999": 2509.76,
+     "ping_us max": 2534.44
+    },
+    "all_threads": {
+     "steps": 13799500000,
+     "seconds": 3.0005,
+     "steps_per_s": 4599066822.1963005,
+     "watts": 40.76707482716615,
+     "steps_per_joule": 112813265.15807797
+    },
+    "wake": {
+     "sleep_us p50": 59.04,
+     "sleep_us p99": 141.7,
+     "sleep_us p999": 187.32,
+     "sleep_us max": 195.57,
+     "ping_us p50": 1.67,
+     "ping_us p99": 3.41,
+     "ping_us p999": 83.46,
+     "ping_us max": 93.92
+    }
+   }
+  },
+  {
+   "round": 5,
+   "try": "swappiness_60",
+   "new_first": false,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.997,
+     "access_us p50": 2.18,
+     "access_us p99": 58.94,
+     "access_us p999": 1169.96,
+     "access_us max": 351838.57
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 1.941,
+     "access_us p50": 2.04,
+     "access_us p99": 59.82,
+     "access_us p999": 1297.3,
+     "access_us max": 381396.01
+    }
+   }
+  },
+  {
+   "round": 5,
+   "try": "page_cluster_3",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 2.402,
+     "access_us p50": 2.12,
+     "access_us p99": 58.11,
+     "access_us p999": 1300.28,
+     "access_us max": 225848.83
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 2.155,
+     "access_us p50": 2.28,
+     "access_us p99": 60.57,
+     "access_us p999": 1023.03,
+     "access_us max": 117108.51
+    }
+   }
+  },
+  {
+   "round": 5,
+   "try": "power-saver",
+   "new_first": false,
+   "stock": {
+    "idle": {
+     "watts": 7.448006511049864
+    },
+    "all_threads": {
+     "steps": 14278900000,
+     "seconds": 3.0004,
+     "steps_per_s": 4758998800.159979,
+     "watts": 42.56951858531763,
+     "steps_per_joule": 111793578.08855686
+    },
+    "one_thread": {
+     "steps": 1045600000,
+     "seconds": 3.0003,
+     "steps_per_s": 348498483.4849848,
+     "watts": 15.659803584730286,
+     "steps_per_joule": 22254332.986960456
+    },
+    "wake": {
+     "sleep_us p50": 59.04,
+     "sleep_us p99": 65.95,
+     "sleep_us p999": 126.85,
+     "sleep_us max": 141.28,
+     "ping_us p50": 1.7,
+     "ping_us p99": 1.89,
+     "ping_us p999": 7.73,
+     "ping_us max": 107.49
+    }
+   },
+   "new": {
+    "idle": {
+     "watts": 4.973313541625047
+    },
+    "all_threads": {
+     "steps": 5622200000,
+     "seconds": 3.0009,
+     "steps_per_s": 1873504615.282082,
+     "watts": 10.987348530418213,
+     "steps_per_joule": 170514716.0932712
+    },
+    "one_thread": {
+     "steps": 365200000,
+     "seconds": 3.0002,
+     "steps_per_s": 121725218.31877875,
+     "watts": 5.683073694262312,
+     "steps_per_joule": 21418905.484486986
+    },
+    "wake": {
+     "sleep_us p50": 59.08,
+     "sleep_us p99": 68.65,
+     "sleep_us p999": 159.84,
+     "sleep_us max": 166.2,
+     "ping_us p50": 5.71,
+     "ping_us p99": 14.76,
+     "ping_us p999": 70.31,
+     "ping_us max": 110.59
+    }
+   }
+  },
+  {
+   "round": 5,
+   "try": "scx_lavd",
+   "new_first": true,
+   "stock": {
+    "wake": {
+     "sleep_us p50": 58.99,
+     "sleep_us p99": 64.84,
+     "sleep_us p999": 83.19,
+     "sleep_us max": 155.4,
+     "ping_us p50": 1.52,
+     "ping_us p99": 1.82,
+     "ping_us p999": 4.34,
+     "ping_us max": 103.32
+    },
+    "all_threads": {
+     "steps": 13837000000,
+     "seconds": 3.0004,
+     "steps_per_s": 4611718437.541661,
+     "watts": 39.94414336412003,
+     "steps_per_joule": 115454182.99505088
+    },
+    "one_thread": {
+     "steps": 1048400000,
+     "seconds": 3.0003,
+     "steps_per_s": 349431723.49431723,
+     "watts": 15.55528052570311,
+     "steps_per_joule": 22463865.111074407
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.4,
+     "sleep_us p99": 59.13,
+     "sleep_us p999": 721.3,
+     "sleep_us max": 1325.93,
+     "ping_us p50": 1.19,
+     "ping_us p99": 1000.28,
+     "ping_us p999": 1004.37,
+     "ping_us max": 1005.53
+    }
+   },
+   "new": {
+    "wake": {
+     "sleep_us p50": 61.66,
+     "sleep_us p99": 76.51,
+     "sleep_us p999": 156.79,
+     "sleep_us max": 164.23,
+     "ping_us p50": 2.39,
+     "ping_us p99": 3.08,
+     "ping_us p999": 8.73,
+     "ping_us max": 37.51
+    },
+    "all_threads": {
+     "steps": 14130500000,
+     "seconds": 3.0004,
+     "steps_per_s": 4709538728.169578,
+     "watts": 42.0754778711552,
+     "steps_per_joule": 111930724.6513342
+    },
+    "one_thread": {
+     "steps": 1044000000,
+     "seconds": 3.0002,
+     "steps_per_s": 347976801.54656357,
+     "watts": 15.486836564692195,
+     "steps_per_joule": 22469198.28287603
+    },
+    "wake_busy": {
+     "sleep_us p50": 775.13,
+     "sleep_us p99": 2334.62,
+     "sleep_us p999": 4777.08,
+     "sleep_us max": 5777.03,
+     "ping_us p50": 3.21,
+     "ping_us p99": 6.38,
+     "ping_us p999": 21.05,
+     "ping_us max": 623.84
+    }
+   }
+  },
+  {
+   "round": 5,
+   "try": "scx_bpfland",
+   "new_first": false,
+   "stock": {
+    "wake": {
+     "sleep_us p50": 58.99,
+     "sleep_us p99": 65.8,
+     "sleep_us p999": 132.03,
+     "sleep_us max": 145.29,
+     "ping_us p50": 1.57,
+     "ping_us p99": 1.95,
+     "ping_us p999": 5.7,
+     "ping_us max": 119.45
+    },
+    "wake_busy": {
+     "sleep_us p50": 52.4,
+     "sleep_us p99": 55.21,
+     "sleep_us p999": 88.79,
+     "sleep_us max": 1277.14,
+     "ping_us p50": 1.6,
+     "ping_us p99": 1000.42,
+     "ping_us p999": 1004.43,
+     "ping_us max": 1008.1
+    },
+    "all_threads": {
+     "steps": 13464400000,
+     "seconds": 3.0004,
+     "steps_per_s": 4487534995.333956,
+     "watts": 38.05273102495628,
+     "steps_per_joule": 117929380.4797053
+    },
+    "one_thread": {
+     "steps": 1047800000,
+     "seconds": 3.0003,
+     "steps_per_s": 349231743.49231744,
+     "watts": 15.917706332186192,
+     "steps_per_joule": 21939828.277027447
+    }
+   },
+   "new": {
+    "wake": {
+     "sleep_us p50": 58.9,
+     "sleep_us p99": 71.17,
+     "sleep_us p999": 147.86,
+     "sleep_us max": 159.22,
+     "ping_us p50": 1.67,
+     "ping_us p99": 4.97,
+     "ping_us p999": 81.5,
+     "ping_us max": 97.59
+    },
+    "wake_busy": {
+     "sleep_us p50": 53.62,
+     "sleep_us p99": 59.61,
+     "sleep_us p999": 72.64,
+     "sleep_us max": 1684.36,
+     "ping_us p50": 5.8,
+     "ping_us p99": 2108.37,
+     "ping_us p999": 2482.48,
+     "ping_us max": 2532.69
+    },
+    "all_threads": {
+     "steps": 13558400000,
+     "seconds": 3.0004,
+     "steps_per_s": 4518864151.446474,
+     "watts": 39.022527975277725,
+     "steps_per_joule": 115801419.99793936
+    },
+    "one_thread": {
+     "steps": 1048700000,
+     "seconds": 3.0003,
+     "steps_per_s": 349531713.4953171,
+     "watts": 15.690439454339797,
+     "steps_per_joule": 22276731.92407881
+    }
+   }
+  },
+  {
+   "round": 5,
+   "try": "swappiness_180",
+   "new_first": true,
+   "stock": {
+    "memory_short": {
+     "seconds": 1.831,
+     "access_us p50": 2.15,
+     "access_us p99": 58.23,
+     "access_us p999": 787.89,
+     "access_us max": 408662.18
+    }
+   },
+   "new": {
+    "memory_short": {
+     "seconds": 2.388,
+     "access_us p50": 2.2,
+     "access_us p99": 5.4,
+     "access_us p999": 1329.66,
+     "access_us max": 260633.89
+    }
+   }
+  }
+ ]
+}

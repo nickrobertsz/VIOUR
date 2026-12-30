@@ -47,6 +47,21 @@ A change is a folder `patches/ID` with `patch.json`: `kind` (`module`: own sourc
 - Builds for 7.3.8-201 without compiler warnings about the code (2026-12-30). Not for the eac kernel, whose development files are not installed.
 - Not known yet: whether the chip works here, its speed, its power. Results of the library's software mode will never be reported as GNA.
 
+## Baseline and first settings, 2026-12-30
+
+Programs and results: `experiments/linux`. Kernel 7.3.8-201, on mains power, 5 rounds for the baseline, 6 pairs in balanced order for each setting. Every change was made by a systemd service that undoes it; tested by killing the program in the middle. Codex reviewed it three times (changes, changes, safe to run). Afterwards all settings were back.
+
+| Setting | Result against the stock system |
+|---|---|
+| scx_bpfland | same throughput and power; waking a thread is slower at the slow end (p99 two times as long between threads) |
+| scx_lavd | same throughput and power; under full load threads answer each other much faster (p99 1,001 to 5 microseconds) but a timer wakes much later (p99 55 to 1,901) |
+| power-saver | 60 % less throughput on all threads for 74 % less power, so 1.5 times the work for each joule; with one thread it is slower *and* less efficient; idle 7.7 to 5.2 W (processor package) |
+| swappiness 60 and 180, page-cluster 3 | no difference that this test can see; its spread is large |
+
+**Nothing here is a reason to change the stock settings.** These are small artificial loads: no game, no frame times, no real memory pressure. scx_lavd is made for games and deserves a test with frame times when the owner is there.
+
+The stock baseline of 12:05 has no swap and pressure counters: the module that reads them was faulty and its test never ran (see `tests/cards/run_test.py`). The times and watts do not depend on it.
+
 ## Queue
 
 1. Finish what runs: the check of the search order, then Blender.

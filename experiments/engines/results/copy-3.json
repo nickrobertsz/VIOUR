@@ -1,0 +1,15 @@
+{"copy_engines_reported": 2, "mb": 256,
+"ms": {
+ "up": {"all": 39.61, "min": 38.45, "max": 40.23, "kernel": 0.00},
+ "up_ordinary_memory": {"all": 55.65, "min": 49.94, "max": 57.33, "kernel": 0.00},
+ "down": {"all": 40.22, "min": 39.37, "max": 40.88, "kernel": 0.00},
+ "up+down": {"all": 51.48, "min": 49.52, "max": 52.62, "kernel": 0.00},
+ "math": {"all": 74.56, "min": 74.16, "max": 77.19, "kernel": 74.56},
+ "math+up": {"all": 75.13, "min": 74.58, "max": 75.48, "kernel": 75.12},
+ "math+down": {"all": 75.22, "min": 74.62, "max": 75.75, "kernel": 75.21},
+ "math+up+down": {"all": 75.42, "min": 75.09, "max": 76.38, "kernel": 75.41},
+ "mem": {"all": 77.39, "min": 77.15, "max": 77.46, "kernel": 77.38},
+ "mem+up": {"all": 78.06, "min": 77.90, "max": 78.21, "kernel": 78.04},
+ "mem+up+down": {"all": 79.46, "min": 79.33, "max": 79.56, "kernel": 79.45}
+},
+"copies_correct": true}

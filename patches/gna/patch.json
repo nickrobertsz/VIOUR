@@ -5,6 +5,21 @@
  "author": "Claude",
  "origin": "https://github.com/Ravino/gna (folder driver, commit c806c3fac94a44c833cd2461b95066e7ae3cac94), itself Intel's patch series v5 of 2022; fixes by Claude",
  "license": "GPL-2.0-only",
- "pci": ["8086:9a11", "8086:4e11", "8086:4c11"],
- "kernels": ["7.3", "7.4"]
+ "pci": [
+  "8086:9a11",
+  "8086:4e11",
+  "8086:4c11"
+ ],
+ "kernels": [
+  "7.3",
+  "7.4"
+ ],
+ "review": {
+  "by": "Codex",
+  "verdict": "approved",
+  "digest": "ed526cbfd489cde73fa629fbb852680b61a7d4c453ff8575da6fc362dfa21df7",
+  "date": "2026-12-30",
+  "rounds": 5,
+  "condition": "a supervised first load with the owner present, in the steps of reviews/codex-round-4.md; not for loading by itself"
+ }
 }

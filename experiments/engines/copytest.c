@@ -1,5 +1,5 @@
 /* Do the copy engines of an NVIDIA chip really work beside the shader cores, or do they just have a nice job title?
- * Each case runs alone and together, wall clock, pinned and ordinary memory. Needs only the driver.   copytest [GPU] [MB]
+ * Each case runs alone and together, wall clock, pinned and ordinary memory. Needs only the driver.   copytest [GPU] [MB] [math|mem SECONDS]
  * gcc -std=gnu11 -O2 -o build/copytest experiments/engines/copytest.c -ldl */
 #include <dlfcn.h>
 #include <stdint.h>
@@ -39,6 +39,8 @@ int main(int c, char **v) {
     for (size_t i = 0; i < N; i++) hu[i] = slow[i] = (char)(i*131 >> 7); memset(hd, 0, N); CU(cuMemcpyHtoD_v2, down, hu, N); CU(cuDeviceGetAttribute, &n, 40, d); printf("{\"copy_engines_reported\": %d, \"mb\": %zu", n, mb);
     for (int r = 0; r < 5; r++) run(MATH|UP|DOWN, 0);
     double copy = run(UP, 0); for (int k = 0; k < 2; k++) for (int r = 0; r < 4; r++) { double t = run(k ? MEM : MATH, 0); loops[k] = (int)(loops[k]*copy*2/t)+1; }      /* kernels twice as long as one copy, so that copies fit inside */
+    if (c > 4) {        /* copytest GPU MB math|mem SECONDS: be a nuisance for somebody else's measurement and write down when each kernel was finished */
+        int k = !strcmp(v[3], "mem"), w = k ? MEM : MATH; for (int r = 0; r < 4; r++) { double t = run(w, 0); loops[k] = (int)(loops[k]*0.02/t)+1; } puts("}"); double end = now()+atof(v[4]); while (now() < end) { run(w, 0); printf("%.6f\n", now()); fflush(stdout); } CU(cuCtxDestroy_v2, ctx); return 0; }
     static const struct { const char *n; int w; } C[] = { {"up", UP}, {"up_ordinary_memory", UPSLOW}, {"down", DOWN}, {"up+down", UP|DOWN}, {"math", MATH}, {"math+up", MATH|UP}, {"math+down", MATH|DOWN}, {"math+up+down", MATH|UP|DOWN}, {"mem", MEM}, {"mem+up", MEM|UP}, {"mem+up+down", MEM|UP|DOWN} };
     enum { K = sizeof C/sizeof *C, R = 15 }; static double t[K][R], k[K][R]; for (int r = 0; r < R; r++) for (int i = 0; i < K; i++) { int j = (i*7+r) % K; t[j][r] = run(C[j].w, &k[j][r]); }     /* the order moves on in every round */
     printf(",\n\"ms\": {"); for (int i = 0; i < K; i++) { qsort(t[i], R, sizeof(double), cmp); qsort(k[i], R, sizeof(double), cmp); printf("%s\n \"%s\": {\"all\": %.2f, \"min\": %.2f, \"max\": %.2f, \"kernel\": %.2f}", i ? "," : "", C[i].n, t[i][R/2]*1e3, t[i][0]*1e3, t[i][R-1]*1e3, k[i][R/2]*1e3); }

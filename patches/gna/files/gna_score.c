@@ -55,55 +55,46 @@ static int gna_do_patch_memory(struct gna_device *gna_priv,
 	return 0;
 }
 
+/* Before the buffer is mapped for the device: afterwards its content is none of the processor's business. */
 static int gna_patch_memory(struct gna_device *gna_priv, struct gna_buffer_with_object *buffer)
 {
-	struct drm_gem_shmem_object *drmshmemo = &buffer->gem->base;
-	struct gna_gem_object *gnagemo = buffer->gem;
+	struct drm_gem_object *drmgemo = &buffer->gem->base.base;
 	struct gna_buffer *gnab = &buffer->gna;
 	struct gna_memory_patch *patch;
 	struct iosys_map vmap;
-	struct sg_table *sgt;
-	int ret = 0;
-	u32 i;
+	int ret;
+	u64 i;
 
 	dev_dbg(gna_dev(gna_priv), "handle: %u, patch_count, %llu\n",
 		gnab->handle, gnab->patch_count);
 
-	sgt = drm_gem_shmem_get_pages_sgt(drmshmemo);
+	if (!gnab->patch_count)
+		return 0;
 
-	if (IS_ERR(sgt)) {
-		ret = PTR_ERR(sgt);
-		goto err;
-	}
+	ret = drm_gem_vmap(drmgemo, &vmap);
+	if (ret)
+		return ret;
 
-	if (gnab->patch_count) {
-		ret = drm_gem_vmap(&drmshmemo->base, &vmap);
+	patch = (struct gna_memory_patch *)(uintptr_t)gnab->patches_ptr;
+	for (i = 0; i < gnab->patch_count && !ret; i++, patch++)
+		ret = gna_do_patch_memory(gna_priv, patch, vmap.vaddr);
 
-		if (ret)
-			goto err_pages_sgt;
+	kvfree((void *)(uintptr_t)gnab->patches_ptr);
+	gnab->patches_ptr = 0;
+	drm_gem_vunmap(drmgemo, &vmap);
 
-		patch = (struct gna_memory_patch *)(uintptr_t)gnab->patches_ptr;
-		for (i = 0; i < gnab->patch_count; i++, patch++) {
-			ret = gna_do_patch_memory(gna_priv, patch, vmap.vaddr);
-			if (ret)
-				break;
-		}
-
-		kvfree((void *)(uintptr_t)gnab->patches_ptr);
-		gnab->patches_ptr = 0;
-		drm_gem_vunmap(&drmshmemo->base, &vmap);
-		if (ret) // ret from gna_do_patch_memory
-			goto err_pages_sgt;
-	}
-
-	gna_mmu_add(gna_priv, drmshmemo);
-
-	return 0;
-
-err_pages_sgt:
-	gna_gem_object_put_pages_sgt(gnagemo);
-err:
 	return ret;
+}
+
+/* The caller unmaps all buffers after an error too; that is harmless for those which were never mapped. */
+static int gna_map_buffer(struct gna_device *gna_priv, struct gna_buffer_with_object *buffer)
+{
+	struct sg_table *sgt = drm_gem_shmem_get_pages_sgt(&buffer->gem->base);
+
+	if (IS_ERR(sgt))
+		return PTR_ERR(sgt);
+
+	return gna_mmu_add(gna_priv, &buffer->gem->base);
 }
 
 static struct gna_buffer_with_object *gna_find_buffer(struct gna_buffer_with_object *buffer_list,
@@ -117,7 +108,7 @@ static struct gna_buffer_with_object *gna_find_buffer(struct gna_buffer_with_obj
 	offset = 0;
 	for (i = 0; i < buffer_count; i++) {
 		buffer = buffer_list + i;
-		memory_size = round_up(buffer->gna.size, PAGE_SIZE);
+		memory_size = buffer->gem->base.base.size;	/* what gna_mmu_add() maps; whole pages */
 		if (mmu_offset < offset + memory_size) {
 			*memory_offset = offset;
 			return buffer;
@@ -212,9 +203,17 @@ int gna_score(struct gna_request *score_request)
 		goto err;
 	}
 
+	for (i = 0, buffer = score_request->buffer_list; i < buffer_count; i++, buffer++) {
+		ret = gna_map_buffer(gna_priv, buffer);
+		if (ret)
+			goto err;
+	}
+
 	desc_base = (u32)(mmu->hwdesc_dma >> PAGE_SHIFT);
 	gna_reg_write(gna_priv, GNA_MMIO_DESBASE, desc_base);
 
+	/* the interrupt handler clears it and wakes the worker */
+	WRITE_ONCE(gna_priv->dev_busy, true);
 	gna_start_scoring(gna_priv, compute_cfg);
 
 err:

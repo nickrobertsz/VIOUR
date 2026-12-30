@@ -26,7 +26,35 @@ The order is ours: 1 can help at once with the 4 GB of graphics memory, 5 can co
 
 So the engines are independent of the shader cores and share only a little with them. Loading the next data while CUDA computes is nearly free here, when the memory is pinned. Not tested: small copies, a program that fills the whole memory bandwidth, graphics at the same time. How much bandwidth the second program uses was not measured.
 
-**Quick Sync, first look:** the installed Intel driver lists decoding for VP8, VP9, MPEG-2 and JPEG, encoding for JPEG, and video processing. H.264 and HEVC are missing from the list although the chip is documented to have them; probably the build of the driver leaves them out. To be checked.
+**Video engines, 2026-12-30** (`experiments/engines/video.py`, results in `results/video.json`: 1080p, a film made by ffmpeg, medians of 3 rounds, every job in VIOUR's slice).
+
+*What is there.* NVIDIA: H.264 and HEVC encoding work, AV1 encoding does not (ffmpeg lists it, the chip refuses). Intel: the installed driver package (`libva-intel-media-driver`) is a build without H.264 and HEVC. The chip can do both: with the complete package from Nobara's own repository (`intel-media-driver` 26.1.5), unpacked into a private folder and used only by the test, they work. Nothing was installed. VP9 and AV1 encoding failed there. Intel's low power encoder works at a fixed quality only; a bit rate needs the HuC firmware, which this kernel does not load (`enable_guc=-1`).
+
+| Alone | Frames/s | Processor time per frame |
+|---|---|---|
+| x264 veryfast / medium, processor | 243 / 86 | 35.5 / 105 ms |
+| NVENC H.264 p1 / p4, HEVC p4 | 799 / 461, 390 | 1.3 ms |
+| Quick Sync H.264 / low power, HEVC | 308 / 352, 61 | 3.1 to 3.9 ms |
+| decode H.264: processor, NVDEC, Intel | 1,048, 753, 854 | 10.4, 0.24, 0.26 ms |
+| decode and scale to 720p: processor, NVIDIA, Intel | 802, 744, 839 | 14.3, 0.27, 0.36 ms |
+| decode and encode: NVIDIA only, Intel only, Intel decodes and NVIDIA encodes | 719, 364, 609 | 0.29, 0.55, 2.5 ms |
+
+Quality at 8 Mbit/s asked (8.5 to 9.3 delivered, a short film): x264 medium 33.9 dB, veryfast 33.2; NVENC H.264 33.2 to 33.3, HEVC 34.6; Quick Sync H.264 32.7, HEVC 34.2. The low power encoder ran at a fixed quality and more bits, so it is not in this comparison. All three decoders give bit for bit the same pictures.
+
+| Together | Each keeps | |
+|---|---|---|
+| Intel chain beside NVIDIA chain | 100 % and 100 % | 1,089 frames/s together |
+| Intel decoding beside CUDA with heavy memory use | 100 % and 101 % | independent |
+| Intel encoding (low power) beside the same | 99 % and 100 % | independent |
+| two Intel decodes | 99 % each | two engines, as the kernel lists (`vcs0`, `vcs1`) |
+| two Intel encodes, low power / normal | 68 % / 60 % each | they share something |
+| NVENC beside NVDEC | 98 % and 94 % | independent |
+| two NVENC jobs | 53 % each | one engine, nothing gained |
+| NVENC p1 beside CUDA | 51 to 53 %; CUDA 84 to 87 % | **not** free |
+| NVDEC beside CUDA | 89 % (arithmetic), 62 % (memory); CUDA 85 to 87 % | not free |
+| NVENC p1 beside Intel encoding | 92 % and 59 % | both read raw frames from main memory; the cause was not separated |
+
+What follows: a program that computes with CUDA should leave video to the Intel chip, which costs CUDA nothing measurable. NVENC is the fastest encoder here, but beside CUDA both sides pay. The arithmetic kernel alone varied between 49 and 60 kernels/s from round to round, so its percentages are rough. Not measured: power, graphics (a game) at the same time, Tensor cores, other resolutions, natural film.
 
 ## Rules
 - Everything runs in VIOUR's slice with limits for memory and time, so that the emergency stop reaches it and all its children. GPU work takes the GPU lock.

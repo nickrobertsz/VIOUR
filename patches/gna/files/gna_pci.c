@@ -3,6 +3,7 @@
 
 #include <drm/drm_drv.h>
 
+#include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/module.h>
 #include <linux/pci.h>
@@ -12,6 +13,7 @@
 #include "gna_device.h"
 #include "gna_hw.h"
 #include "gna_pci.h"
+#include "gna_request.h"
 
 static const struct gna_dev_info cnl_dev_info = {
 	.hwid = GNA_DEV_HWID_CNL,
@@ -86,24 +88,49 @@ static const struct pci_device_id gna_pci_ids[] = {
 	{ }
 };
 
-static void gna_irq_vectors_fini(void *data)
+/* The managed PCI device frees the vectors itself. The original did it a second time, to be on the unsafe side. */
+static int gna_irq_vectors_init(struct pci_dev *pcidev)
 {
-	struct pci_dev *pcidev = data;
+	/* not shared: an interrupt of somebody else would wake us for their work */
+	int ret = pci_alloc_irq_vectors(pcidev, 1, 1, PCI_IRQ_MSI | PCI_IRQ_MSIX);
 
-	pci_free_irq_vectors(pcidev);
+	return ret < 0 ? ret : 0;
 }
 
-static int gna_irq_vectors_init(struct pci_dev *pcidev)
+/*
+ * GNA is no PCI Express function: pci_wait_for_pending_transaction() says "all
+ * fine" without having looked. Its Advanced Features capability has the bit.
+ */
+bool gna_pci_idle(struct pci_dev *pcidev)
+{
+	int pos = pci_find_capability(pcidev, PCI_CAP_ID_AF);
+	int i;
+	u8 val;
+
+	if (!pos)
+		return pci_is_pcie(pcidev) && pci_wait_for_pending_transaction(pcidev);
+
+	for (i = 0; i < 100; i++) {
+		if (pci_read_config_byte(pcidev, pos + PCI_AF_STATUS, &val) || val == 0xff)
+			return false;
+		if (!(val & PCI_AF_STATUS_TP))
+			return true;
+		usleep_range(1000, 2000);
+	}
+
+	return false;
+}
+
+/* For probe() and remove(), which hold the device lock already. */
+static int gna_pci_reset(struct pci_dev *pcidev)
 {
 	int ret;
 
-	ret = pci_alloc_irq_vectors(pcidev, 1, 1, PCI_IRQ_ALL_TYPES);
-	if (ret < 0)
-		return ret;
-
-	ret = devm_add_action(&pcidev->dev, gna_irq_vectors_fini, pcidev);
+	pci_cfg_access_lock(pcidev);
+	ret = pci_reset_function_locked(pcidev);
+	pci_cfg_access_unlock(pcidev);
 	if (ret)
-		gna_irq_vectors_fini(pcidev);
+		dev_err(&pcidev->dev, "function reset failed: %d\n", ret);
 
 	return ret;
 }
@@ -124,6 +151,16 @@ int gna_pci_probe(struct pci_dev *pcidev, const struct pci_device_id *pci_id)
 		return err;
 
 	iobase = pcim_iomap_table(pcidev)[0];
+
+	/*
+	 * Whoever was here before, us included, may have left it in any state.
+	 * It gets access to memory after a reset and not before. A device that
+	 * cannot be reset cannot be stopped either, and is not wanted.
+	 */
+	pci_clear_master(pcidev);	/* the reset puts back what it finds */
+	err = gna_pci_reset(pcidev);
+	if (err)
+		return err;
 
 	pci_set_master(pcidev);
 
@@ -147,28 +184,36 @@ int gna_pci_probe(struct pci_dev *pcidev, const struct pci_device_id *pci_id)
 static void gna_pci_remove(struct pci_dev *pcidev)
 {
 	struct drm_device *drm_dev = dev_get_drvdata(&pcidev->dev);
+	struct gna_device *gna_priv;
+	int asleep;
 
-	/*
-	 * Unregister here rather than relying on the drmm action only: devres
-	 * is released while the PCI device is unbound, but if a process still
-	 * holds a DRM fd the final drm_dev_put() (and thus the drmm action)
-	 * may be postponed indefinitely.  That left an orphan render node
-	 * whose GET_PARAMETER still answered from cached memory while its
-	 * MMIO mapping and IRQ were already gone.
-	 */
 	if (!drm_dev)
 		return;
+	gna_priv = to_gna_device(drm_dev);
 
-	/* Waits for a running request; later ones find the device gone and touch no register. */
+	/* Awake until the end. When it does not wake up, we do not know what it is doing. */
+	asleep = gna_pm_fini(&pcidev->dev);
+
+	/*
+	 * Waits for a running request; that one stops the hardware itself, see
+	 * gna_quiesce(). Later ones find the device gone and touch nothing.
+	 * After this the hardware has no work. Without bus mastering it could
+	 * not reach memory even if it disagreed.
+	 */
 	drm_dev_unplug(drm_dev);
-	flush_workqueue(to_gna_device(drm_dev)->request_wq);
-	gna_abort_hw(to_gna_device(drm_dev));
+	flush_workqueue(gna_priv->request_wq);
 	pci_clear_master(pcidev);
 
-	/* The counterpart of gna_pm_init(): here, not at the last close of a file, when the device may be unbound long since. */
-	pm_runtime_dont_use_autosuspend(&pcidev->dev);
-	pm_runtime_forbid(&pcidev->dev);
-	pm_runtime_get_noresume(&pcidev->dev);
+	/*
+	 * If anything is in doubt, reset it. It may not have been possible
+	 * earlier because we hold the device lock. When even this fails, "broken"
+	 * stays set, gna_mmu_fini() keeps the memory, and probe() refuses the
+	 * device until a reset works.
+	 */
+	if (asleep || !gna_pci_idle(pcidev))
+		gna_priv->broken = true;
+	if (gna_priv->broken && !gna_pci_reset(pcidev))
+		gna_request_release_stuck(gna_priv);
 }
 
 static struct pci_driver gna_pci_driver = {

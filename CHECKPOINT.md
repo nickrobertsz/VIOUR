@@ -2,7 +2,7 @@
 
 For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, `docs/PROJECT-CONTEXT.md` and `docs/SUPERVISION.md`.
 
-**Running:** tmux session `viour` with the windows supervisor, watchdog and ui. All 28 tasks are done. Start again with `./viour.sh supervise`, `./viour.sh watchdog`, `./viour.sh ui --no-browser` (never write the output of `ui` to a log: it contains the key).
+**Running:** tmux session `viour` with the windows supervisor, watchdog and ui. All 34 tasks are done. Start again with `./viour.sh supervise`, `./viour.sh watchdog`, `./viour.sh ui --no-browser` (never write the output of `ui` to a log: it contains the key).
 
 **Done:** all stages; see the report. c-ray ×0.70, vk-mandelbrot ×0.87, five-way done, browser and emergency stop tested.
 
@@ -12,11 +12,15 @@ For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, 
 
 **Incident, 2026-12-30 10:39:** a Blender render that was started outside the sandbox took 7.5 GB (scene `many`), the kernel stopped it together with the terminal, and the watchdog set the emergency stop. The supervisor was started again afterwards. Rule: every render or test has a memory limit (the sandbox, or `systemd-run --user --scope -p MemoryMax=...`).
 
-**Next:** Blender: a much lighter scene `many`, then the adapter and the judge with a reference picture (`viour/adapters/files/blender_scenes.py`, not committed; do not run `many` as it is). Then the second Codex review of the GNA driver (stays unloaded), the slow shaders, the operating system queue in `docs/NOBARA.md`, issues on GitHub. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
+**Done, 2026-12-30, afternoon:** baseline and settings trial (`docs/NOBARA.md`: no change recommended); copy engines and video engines (`docs/HARDWARE.md`); drive check `experiments/drive/doctor.py`; the card tests now really run their asserts (five modules had bugs, repaired); Blender adapter and judge (`docs/APPLICATIONS.md`); GNA driver after five Codex reviews: acceptable for a supervised first load with the owner present. **It was never loaded.** Any change to its files makes the approval void.
+
+**Next, with the owner:** first load of the GNA driver (steps in `docs/NOBARA.md`); a game with scx_lavd and frame times; the internal Intel SSD after the owner's backup (an erase only with a separate yes); whether to install the complete Intel video driver.
+
+**Next, without the owner:** reading for optical flow and the audio DSP; video engines beside graphics; the slow shaders; custom kernel in a virtual machine; issues on GitHub; the final hardware report. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
 
 **Also queued (owner, 2026-12-30):** VIOUR for the operating system, see `docs/NOBARA.md`. No reboot, no loading of drivers, no change to the boot chain before the owner is home and says so.
 
-**Queued after that (owner, 2026-12-30):** the other processing units of the laptop, see `docs/HARDWARE.md`. Started already: the baseline of the unchanged system, `experiments/linux/baseline.py`.
+**Queued after that (owner, 2026-12-30):** the other processing units of the laptop, see `docs/HARDWARE.md`.
 
 **Comments in the source code** may be funny and rude, but must be right and useful (`docs/HARDWARE.md`).
 

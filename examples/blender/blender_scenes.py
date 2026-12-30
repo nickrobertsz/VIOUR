@@ -1,7 +1,7 @@
 """Test scenes for Cycles, made from nothing so that no file of anybody is needed.
 blender -b --factory-startup -P blender_scenes.py -- SCENE WIDTH HEIGHT SAMPLES SEED OUTPUT [setting=value ...]
 Settings are only ones that must not change the picture beyond its noise: device, threads, tile, bvh (spatial splits), persistent, frames."""
-import math, random, sys
+import math, os, random, sys
 import bpy
 a = sys.argv[sys.argv.index('--')+1:]; name, w, h, samples, seed, out = a[0], int(a[1]), int(a[2]), int(a[3]), int(a[4]), a[5]; opt = dict(x.split('=', 1) for x in a[6:]); r = random.Random(seed)
 known = {'device', 'threads', 'tile', 'bvh', 'persistent', 'frames'}
@@ -32,7 +32,9 @@ for loc, power, size in (((6, -6, 9), 1800, 2), ((-7, 3, 6), 700, 1)):
     l = bpy.data.lights.new('l', 'AREA'); l.energy = power; l.size = size; o = bpy.data.objects.new('l', l); o.location = loc; C.objects.link(o); c = o.constraints.new('TRACK_TO'); e = bpy.data.objects.get('aim') or bpy.data.objects.new('aim', None); e.name in C.objects or C.objects.link(e); c.target = e; c.track_axis = 'TRACK_NEGATIVE_Z'; c.up_axis = 'UP_Y'
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); cam.location = (0, -12, 6); c = cam.constraints.new('TRACK_TO'); c.target = bpy.data.objects['aim']; c.track_axis = 'TRACK_NEGATIVE_Z'; c.up_axis = 'UP_Y'; C.objects.link(cam); S.camera = cam
 S.world = bpy.data.worlds.new('w'); S.world.color = (.05, .06, .08)
-R = S.render; R.engine = 'CYCLES'; R.resolution_x, R.resolution_y, R.resolution_percentage = w, h, 100; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGB'; R.filepath = out; R.use_persistent_data = opt.get('persistent') == '1'
+R = S.render; R.engine = 'CYCLES'; R.resolution_x, R.resolution_y, R.resolution_percentage = w, h, 100; R.image_settings.file_format = 'PNG'; R.image_settings.color_mode = 'RGB'; R.filepath = os.path.abspath(out); R.use_persistent_data = opt.get('persistent') == '1'
+for k in dir(R):
+    if k.startswith('use_stamp'): setattr(R, k, False)       # Blender writes the date and the render time into the picture, and then complains to nobody that no two files are equal
 Y = S.cycles; Y.samples = samples; Y.seed = seed; Y.use_adaptive_sampling = False; Y.use_denoising = False; Y.debug_use_spatial_splits = opt.get('bvh') == 'splits'
 if opt.get('tile'): Y.use_auto_tile = True; Y.tile_size = int(opt['tile'])
 if opt.get('threads'): R.threads_mode = 'FIXED'; R.threads = int(opt['threads'])

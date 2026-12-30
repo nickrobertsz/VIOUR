@@ -45,12 +45,36 @@ static void gna_mmu_set(struct gna_device *gna_priv)
 		pgdirn[i] = GNA_PGDIR_INVALID;
 }
 
+/*
+ * Not dmam_alloc_coherent(): managed memory is freed at unbind, whether the
+ * hardware has finished with it or not. This one asks first.
+ */
+static void gna_mmu_fini(void *data)
+{
+	struct gna_device *gna_priv = data;
+	struct gna_mmu_object *mmu = &gna_priv->mmu;
+	int i;
+
+	if (gna_priv->broken) {
+		dev_err(gna_dev(gna_priv), "hardware never confirmed that it stopped: its page tables are left to it\n");
+		return;
+	}
+
+	for (i = 0; mmu->pagetables && i < mmu->num_pagetables; i++)
+		if (mmu->pagetables[i])
+			dma_free_coherent(gna_dev(gna_priv), PAGE_SIZE, mmu->pagetables[i], mmu->pagetables_dma[i]);
+	if (mmu->hwdesc)
+		dma_free_coherent(gna_dev(gna_priv), round_up(gna_priv->info.desc_info.desc_size, PAGE_SIZE),
+				  mmu->hwdesc, mmu->hwdesc_dma);
+}
+
 /* descriptor and page tables allocation */
 int gna_mmu_init(struct gna_device *gna_priv)
 {
 	struct device *parent = gna_dev(gna_priv);
 	struct gna_mmu_object *mmu;
 	int desc_size;
+	int ret;
 	int i;
 
 	if (gna_priv->info.num_pagetables > GNA_PGDIRN_LEN) {
@@ -62,7 +86,11 @@ int gna_mmu_init(struct gna_device *gna_priv)
 
 	desc_size = round_up(gna_priv->info.desc_info.desc_size, PAGE_SIZE);
 
-	mmu->hwdesc = dmam_alloc_coherent(parent, desc_size, &mmu->hwdesc_dma,
+	ret = devm_add_action(parent, gna_mmu_fini, gna_priv);
+	if (ret)
+		return ret;
+
+	mmu->hwdesc = dma_alloc_coherent(parent, desc_size, &mmu->hwdesc_dma,
 					GFP_KERNEL);
 	if (!mmu->hwdesc)
 		return -ENOMEM;
@@ -74,13 +102,13 @@ int gna_mmu_init(struct gna_device *gna_priv)
 	if (!mmu->pagetables_dma)
 		return -ENOMEM;
 
-	mmu->pagetables = drmm_kmalloc_array(&gna_priv->drm, mmu->num_pagetables, sizeof(*mmu->pagetables), GFP_KERNEL);
+	mmu->pagetables = drmm_kcalloc(&gna_priv->drm, mmu->num_pagetables, sizeof(*mmu->pagetables), GFP_KERNEL);
 
 	if (!mmu->pagetables)
 		return -ENOMEM;
 
 	for (i = 0; i < mmu->num_pagetables; i++) {
-		mmu->pagetables[i] = dmam_alloc_coherent(parent, PAGE_SIZE,
+		mmu->pagetables[i] = dma_alloc_coherent(parent, PAGE_SIZE,
 							&mmu->pagetables_dma[i], GFP_KERNEL);
 		if (!mmu->pagetables[i])
 			return -ENOMEM;
@@ -91,7 +119,7 @@ int gna_mmu_init(struct gna_device *gna_priv)
 	return 0;
 }
 
-void gna_mmu_add(struct gna_device *gna_priv, struct drm_gem_shmem_object *drmshmemo)
+int gna_mmu_add(struct gna_device *gna_priv, struct drm_gem_shmem_object *drmshmemo)
 {
 	struct gna_mmu_object *mmu;
 	struct sg_table *sgt;
@@ -99,6 +127,8 @@ void gna_mmu_add(struct gna_device *gna_priv, struct drm_gem_shmem_object *drmsh
 	dma_addr_t sg_page;
 	u32 *pagetable;
 	int sg_pages;
+	size_t pages = 0;
+	int ret = 0;
 	int seg;
 	int i;
 	int j;
@@ -115,6 +145,7 @@ void gna_mmu_add(struct gna_device *gna_priv, struct drm_gem_shmem_object *drmsh
 	sgt = drmshmemo->sgt;
 	if (!sgt || !sgt->sgl || !sgt->nents) {
 		dev_warn(gna_dev(gna_priv), "empty scatter list in memory object\n");
+		ret = -EIO;
 		goto out;
 	}
 
@@ -140,6 +171,7 @@ void gna_mmu_add(struct gna_device *gna_priv, struct drm_gem_shmem_object *drmsh
 			pagetable[j] = sg_page >> PAGE_SHIFT;
 			sg_page += PAGE_SIZE;
 			sg_pages--;
+			pages++;
 			mmu->filled_pages++;
 		}
 
@@ -148,8 +180,10 @@ void gna_mmu_add(struct gna_device *gna_priv, struct drm_gem_shmem_object *drmsh
 	}
 
 filled:
-	if (sg_pages > 0 || seg + 1 < sgt->nents)
-		dev_warn(gna_dev(gna_priv), "not all pages mapped, mmu address space exhausted\n");
+	if (sg_pages > 0 || seg + 1 < sgt->nents || pages != drmshmemo->base.size >> PAGE_SHIFT) {
+		dev_warn(gna_dev(gna_priv), "not all pages mapped\n");
+		ret = -ENOSPC;
+	}
 
 	mmu->hwdesc->mmu.vamaxaddr =
 		(mmu->filled_pts * PAGE_SIZE * GNA_PGDIR_ENTRIES) +
@@ -158,6 +192,7 @@ filled:
 
 out:
 	mutex_unlock(&gna_priv->mmu_lock);
+	return ret;
 }
 
 void gna_mmu_clear(struct gna_device *gna_priv)
@@ -204,30 +239,20 @@ bool gna_gem_object_put_pages_sgt(struct gna_gem_object *gnagemo)
 	return true;
 }
 
+/* Runs on the ordered workqueue, so no request is being processed and buffer_list stands still. */
 static void gna_delete_score_requests(struct gna_gem_object *gnagemo, struct gna_device *gna_priv)
 {
 	struct gna_request *req, *temp_req;
-	struct list_head *reqs_list;
-	int i;
+	u64 i;
 
 	mutex_lock(&gna_priv->reqlist_lock);
 
-	reqs_list = &gna_priv->request_list;
-	if (!list_empty(reqs_list)) {
-		list_for_each_entry_safe(req, temp_req, reqs_list, node) {
-			for (i = 0; i < req->buffer_count; ++i) {
-				/* the object, not its handle: handles of different files are equal numbers */
-				if (req->buffer_list[i].gem == gnagemo) {
-					list_del_init(&req->node);
-					if (cancel_work_sync(&req->work)) {
-						atomic_dec(&gna_priv->enqueued_requests);
-						req->status = -ECANCELED;
-						req->state = DONE;
-						wake_up_interruptible_all(&req->waitq);
-					}
-					kref_put(&req->refcount, gna_request_release);
-					break;
-				}
+	list_for_each_entry_safe(req, temp_req, &gna_priv->request_list, node) {
+		for (i = 0; i < req->buffer_count; ++i) {
+			/* the object, not its handle: handles of different files are equal numbers */
+			if (req->buffer_list[i].gem == gnagemo) {
+				gna_request_cancel(gna_priv, req);
+				break;
 			}
 		}
 	}
@@ -243,5 +268,6 @@ void gna_gem_obj_release_work(struct work_struct *work)
 
 	gna_delete_score_requests(gnagemo, to_gna_device(gnagemo->base.base.dev));
 
-	wake_up_interruptible(&gnagemo->waitq);
+	/* Taken by gna_gem_free_ioctl(). May free the object and this work with it, which a work may do. */
+	drm_gem_object_put(&gnagemo->base.base);
 }

@@ -26,6 +26,17 @@ struct gna_buffer_with_object {
 	struct gna_gem_object *gem;
 };
 
+/*
+ * Who owns a request:
+ * - one reference belongs to gna_device.request_list, dropped by whoever takes
+ *   the request out of the list (always under reqlist_lock);
+ * - one belongs to the queued work, dropped at the end of the work, or by the
+ *   one whose cancel_work_sync() returned true, because then it never runs;
+ * - each ioctl holds its own while it looks at the request.
+ * Queued and listed happen under one reqlist_lock, so that nobody can find a
+ * request that is half submitted. buffer_list is freed by the work or with the
+ * last reference; only the ordered workqueue reads it after submission.
+ */
 struct gna_request {
 	u64 request_id;
 
@@ -60,5 +71,11 @@ int gna_enqueue_request(struct gna_compute_cfg *compute_cfg,
 			struct drm_file *file, u64 *request_id);
 
 void gna_request_release(struct kref *ref);
+
+/* remove() only, after a reset that worked: nothing is "broken" any more */
+void gna_request_release_stuck(struct gna_device *gna_priv);
+
+/* The caller holds reqlist_lock and the request is in the list. */
+void gna_request_cancel(struct gna_device *gna_priv, struct gna_request *req);
 
 #endif // __GNA_REQUEST_H__

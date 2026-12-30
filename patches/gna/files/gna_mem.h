@@ -47,7 +47,7 @@ struct gna_mmu_object {
 
 int gna_mmu_init(struct gna_device *gna_priv);
 
-void gna_mmu_add(struct gna_device *gna_priv, struct drm_gem_shmem_object *drmshmemo);
+int gna_mmu_add(struct gna_device *gna_priv, struct drm_gem_shmem_object *drmshmemo);
 
 void gna_mmu_clear(struct gna_device *gna_priv);
 

@@ -88,7 +88,7 @@ int gna_wait_ioctl(struct drm_device *dev, void *data,
 		goto out;
 	}
 
-	ret = wait_event_interruptible_timeout(score_request->waitq, score_request->state == DONE,
+	ret = wait_event_interruptible_timeout(score_request->waitq, smp_load_acquire(&score_request->state) == DONE,
 					       msecs_to_jiffies(timeout));
 	if (ret == 0 || ret == -ERESTARTSYS) {
 		dev_dbg(gna_dev(gna_priv), "request timed out, id: %llu\n", request_id);
@@ -105,12 +105,9 @@ int gna_wait_ioctl(struct drm_device *dev, void *data,
 	dev_dbg(gna_dev(gna_priv), "request status: %d, hw status: %#x\n",
 		score_request->status, score_request->hw_status);
 
-	cancel_work_sync(&score_request->work);
 	mutex_lock(&gna_priv->reqlist_lock);
-	if (!list_empty(&score_request->node)) {
-		list_del_init(&score_request->node);
-		kref_put(&score_request->refcount, gna_request_release); // due to gna_priv->request_list removal!
-	}
+	if (!list_empty(&score_request->node))
+		gna_request_cancel(gna_priv, score_request);	/* it is done: this waits for its last lines and drops the reference of the list */
 	mutex_unlock(&gna_priv->reqlist_lock);
 
 out:
@@ -133,17 +130,19 @@ int gna_gem_free_ioctl(struct drm_device *dev, void *data,
 
 	gnagemo = to_gna_gem_obj(to_drm_gem_shmem_obj(drmgemo));
 
-	queue_work(gna_priv->request_wq, &gnagemo->work);
-	if (wait_event_interruptible(gnagemo->waitq, true)) {
-		ret = -ERESTARTSYS;
-		goto out;
-	}
-
-	cancel_work_sync(&gnagemo->work);
+	/*
+	 * The handle is gone at once, the rest in its turn: requests submitted
+	 * before still run, those that come into the queue behind this work and
+	 * use the object are cancelled. Nobody has to wait for that: each request
+	 * has its own reference of the object, and so has the work. (The original
+	 * waited for the condition "true", which was fulfilled remarkably often.)
+	 */
+	drm_gem_object_get(drmgemo);
+	if (!queue_work(gna_priv->request_wq, &gnagemo->work))
+		drm_gem_object_put(drmgemo);	/* queued already, with a reference of its own */
 
 	ret = drm_gem_handle_delete(file, args->handle);
 
-out:
 	drm_gem_object_put(drmgemo);
 	return ret;
 }
@@ -190,6 +189,9 @@ int gna_gem_new_ioctl(struct drm_device *dev, void *data,
 	struct drm_gem_shmem_object *drmgemshm;
 	struct gna_gem_object *gnagemo;
 	union gna_gem_new *args = data;
+
+	if (!args->in.size || args->in.size > to_gna_device(dev)->info.max_hw_mem)
+		return -EINVAL;
 
 	drmgemshm = gna_shmem_create_with_handle(file, dev, args->in.size,
 						&args->out.handle);

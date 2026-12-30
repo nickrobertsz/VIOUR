@@ -11,6 +11,7 @@
 #include <linux/device.h>
 #include <linux/kernel.h>
 #include <linux/list.h>
+#include <linux/log2.h>
 #include <linux/math.h>
 #include <linux/mutex.h>
 #include <linux/pm_runtime.h>
@@ -21,6 +22,7 @@
 #include "gna_device.h"
 #include "gna_hw.h"
 #include "gna_mem.h"
+#include "gna_pci.h"
 #include "gna_request.h"
 #include "gna_score.h"
 
@@ -97,19 +99,105 @@ static void gna_request_make_zombie(struct gna_request *score_request)
 	score_request->buffer_count = 0;
 }
 
+/* state is written last and read first: whoever sees DONE sees the results too */
+static void gna_request_done(struct gna_request *req)
+{
+	smp_store_release(&req->state, DONE);
+	wake_up_interruptible_all(&req->waitq);
+}
+
+void gna_request_cancel(struct gna_device *gna_priv, struct gna_request *req)
+{
+	lockdep_assert_held(&gna_priv->reqlist_lock);
+
+	list_del_init(&req->node);
+	if (cancel_work_sync(&req->work)) {
+		/* It will never run: do what the work would have done at its end. */
+		req->status = -ECANCELED;
+		atomic_dec(&gna_priv->enqueued_requests);
+		gna_request_done(req);
+		kref_put(&req->refcount, gna_request_release);
+	}
+	kref_put(&req->refcount, gna_request_release);
+}
+
+static bool gna_hw_finished(struct gna_device *gna_priv)
+{
+	return !READ_ONCE(gna_priv->dev_busy) &&
+		(gna_reg_read(gna_priv, GNA_MMIO_STS) & (GNA_STS_SCORE_COMPLETED | GNA_ERROR));
+}
+
+/*
+ * True when the hardware is certain not to touch memory any more, so that the
+ * buffers may be unmapped.
+ *
+ * Only a request that reported completion without any error is believed, was
+ * then cleared the way Intel's driver does it, and has no transaction pending
+ * by the PCI capability of the device. The abort bit proves nothing
+ * after a timeout: it is acknowledged by SCORE_COMPLETED being 0, and after a
+ * timeout that is 0 anyway. The original driver took this for a yes. It is the
+ * hardware equivalent of asking an empty room whether everybody has left.
+ *
+ * In all other cases the rules of PCI are used, which do not depend on
+ * undocumented registers: without bus mastering a function may not start memory
+ * requests, and a function level reset ends everything it was doing. (GNA of
+ * Tiger Lake offers FLR in its Advanced Features capability.)
+ */
+static bool gna_quiesce(struct gna_device *gna_priv, bool finished, int *status)
+{
+	struct pci_dev *pcidev = to_pci_dev(gna_dev(gna_priv));
+	int ret;
+
+	if (finished && (gna_priv->hw_status & GNA_STS_SCORE_COMPLETED) && !(gna_priv->hw_status & GNA_ERROR) &&
+	    !gna_abort_hw(gna_priv) && gna_pci_idle(pcidev))
+		return true;
+
+	pci_clear_master(pcidev);
+
+	/* try: remove() holds the device lock while it waits for us */
+	ret = pci_try_reset_function(pcidev);
+	if (ret) {
+		dev_err(gna_dev(gna_priv), "hardware did not stop and the reset failed (%d): device disabled, its buffers stay mapped\n", ret);
+		return false;
+	}
+
+	dev_warn(gna_dev(gna_priv), "hardware was reset\n");
+	pci_set_master(pcidev);
+	if (!*status)
+		*status = -EIO;	/* whoever has to be thrown out has not finished properly */
+	return true;
+}
+
+void gna_request_release_stuck(struct gna_device *gna_priv)
+{
+	u64 i;
+
+	for (i = 0; i < gna_priv->stuck_count; i++) {
+		gna_gem_object_put_pages_sgt(gna_priv->stuck_buffers[i].gem);
+		kvfree((void *)(uintptr_t)gna_priv->stuck_buffers[i].gna.patches_ptr);
+		drm_gem_object_put(&gna_priv->stuck_buffers[i].gem->base.base);
+	}
+	if (gna_priv->stuck_buffers)
+		pm_runtime_put_noidle(gna_dev(gna_priv));	/* remove() has one of its own */
+	kvfree(gna_priv->stuck_buffers);
+	gna_priv->stuck_buffers = NULL;
+	gna_priv->stuck_count = 0;
+	gna_priv->broken = false;
+}
+
 static void gna_request_process(struct work_struct *work)
 {
 	struct gna_buffer_with_object *buffer;
 	struct gna_request *score_request;
 	struct gna_device *gna_priv;
-	unsigned long hw_timeout;
+	bool finished;
 	int ret, idx;
 	u64 i;
 
 	score_request = container_of(work, struct gna_request, work);
 	gna_priv = to_gna_device(score_request->drm_f->minor->dev);
 
-	score_request->state = ACTIVE;
+	WRITE_ONCE(score_request->state, ACTIVE);
 
 	score_request->drv_perf.pre_processing = ktime_get_ns();
 
@@ -124,60 +212,54 @@ static void gna_request_process(struct work_struct *work)
 		goto exit;
 	}
 
-	ret = pm_runtime_get_sync(gna_dev(gna_priv));
-	if (ret < 0 && ret != -EACCES) {
-		dev_warn(gna_dev(gna_priv), "pm_runtime_get_sync() failed: %d\n", ret);
+	ret = pm_runtime_resume_and_get(gna_dev(gna_priv));
+	if (ret < 0) {
+		dev_warn(gna_dev(gna_priv), "device does not wake up: %d\n", ret);
 		score_request->status = -ENODEV;
-		pm_runtime_put_noidle(gna_dev(gna_priv));
 		goto exit;
 	}
-
-	/* Set busy flag before kicking off HW. The isr will clear it and wake up us. There is
-	 * no difference if isr is missed in a timeout situation of the last request. We just
-	 * always set it busy and let the wait_event_timeout check the reset.
-	 * wq:  X -> true
-	 * isr: X -> false
-	 */
-	WRITE_ONCE(gna_priv->dev_busy, true);
 
 	ret = gna_score(score_request);
 	if (ret) {
 		/* The hardware was not started, but some buffers may be mapped already. */
-		pm_runtime_put(gna_dev(gna_priv));
 		score_request->status = ret;
 		goto unmap;
 	}
 
 	score_request->drv_perf.processing = ktime_get_ns();
 
-	hw_timeout = gna_priv->recovery_timeout_jiffies;
+	finished = wait_event_timeout(gna_priv->dev_busy_waitq,
+			gna_hw_finished(gna_priv), gna_priv->recovery_timeout_jiffies);
 
-	hw_timeout = wait_event_timeout(gna_priv->dev_busy_waitq,
-			!READ_ONCE(gna_priv->dev_busy), hw_timeout);
-
-	if (!hw_timeout)
+	if (!finished)
 		dev_warn(gna_dev(gna_priv), "hardware timeout occurred\n");
 
 	gna_priv->hw_status = gna_reg_read(gna_priv, GNA_MMIO_STS);
 
 	gna_request_update_status(score_request);
+	if (!finished)
+		score_request->status = -ETIMEDOUT;
 
-	ret = gna_abort_hw(gna_priv);
-	if (ret < 0) {
+	if (!gna_quiesce(gna_priv, finished, &score_request->status)) {
 		/*
-		 * The hardware may still be running. Take its access to memory away before
-		 * the buffers are unmapped, and do not use it again until the next probe.
+		 * Bus mastering is off and stays off. In case the hardware does not
+		 * care, its page tables and these buffers stay as they are until
+		 * remove() manages a reset, or for ever: a leak of some megabytes is a bargain compared with an accelerator
+		 * that writes into memory which belongs to somebody else by now.
 		 */
-		pci_clear_master(to_pci_dev(gna_dev(gna_priv)));
 		gna_priv->broken = true;
-		dev_err(gna_dev(gna_priv), "hardware did not stop, device disabled\n");
-		if (score_request->status == 0)
-			score_request->status = ret; // -ETIMEDOUT
+		if (!score_request->status)
+			score_request->status = -EIO;	/* it said it was done. It also said it would stop. */
+		gna_priv->stuck_buffers = score_request->buffer_list;
+		gna_priv->stuck_count = score_request->buffer_count;
+		score_request->buffer_list = NULL;
+		score_request->buffer_count = 0;
+		/* It keeps its runtime PM reference: no change of power state in an unknown state. */
+		goto exit;
 	}
 
-	pm_runtime_put(gna_dev(gna_priv));
-
 unmap:
+	pm_runtime_put_autosuspend(gna_dev(gna_priv));
 	gna_mmu_clear(gna_priv);
 
 	for (i = 0, buffer = score_request->buffer_list; i < score_request->buffer_count; i++, buffer++)
@@ -187,11 +269,11 @@ exit:
 	drm_dev_exit(idx);
 tail:
 	score_request->drv_perf.completion = ktime_get_ns();
-	score_request->state = DONE;
 	gna_request_make_zombie(score_request);
 
 	atomic_dec(&gna_priv->enqueued_requests);
-	wake_up_interruptible_all(&score_request->waitq);
+	gna_request_done(score_request);
+	kref_put(&score_request->refcount, gna_request_release); /* the reference of the work */
 }
 
 static struct gna_request *gna_request_create(struct drm_file *file,
@@ -212,7 +294,7 @@ static struct gna_request *gna_request_create(struct drm_file *file,
 	dev_dbg(gna_dev(gna_priv), "labase: %d, lacount: %d\n",
 		compute_cfg->layer_base, compute_cfg->layer_count);
 
-	score_request->request_id = atomic_inc_return(&gna_priv->request_count);
+	score_request->request_id = atomic64_inc_return(&gna_priv->request_count);
 	score_request->compute_cfg = *compute_cfg;
 	score_request->drm_f = file;
 	score_request->state = NEW;
@@ -242,7 +324,7 @@ static int gna_validate_patches(struct gna_device *gna_priv, __u64 buffer_size,
 	u64 idx;
 
 	for (idx = 0; idx < count; ++idx) {
-		if (patches[idx].size > 8) {
+		if (patches[idx].size > 8 || !is_power_of_2(patches[idx].size)) {
 			dev_dbg(gna_dev(gna_priv), "invalid patch size: %llu\n", patches[idx].size);
 			return -EINVAL;
 		}
@@ -357,14 +439,6 @@ static int gna_request_fill_buffers(struct gna_request *score_request,
 			}
 		}
 
-		buffers_total_size +=
-			round_up(buffer->gna.size, PAGE_SIZE);
-		if (buffers_total_size > gna_priv->info.max_hw_mem) {
-			dev_dbg(gna_dev(gna_priv), "buffers' %p total size too big\n", buffer);
-			ret = -EINVAL;
-			goto err_zero_patch_user_ptr;
-		}
-
 		drmgemo = drm_gem_object_lookup(score_request->drm_f, handle);
 
 		if (!drmgemo) {
@@ -379,6 +453,15 @@ static int gna_request_fill_buffers(struct gna_request *score_request,
 		buffer->gem = to_gna_gem_obj(to_drm_gem_shmem_obj(drmgemo));
 
 		gem_obj_size = drmgemo->size;
+
+		/* The whole object is mapped, whatever size the caller claims to use. */
+		buffers_total_size += gem_obj_size;
+		if (gem_obj_size > gna_priv->info.max_hw_mem ||
+		    buffers_total_size > gna_priv->info.max_hw_mem) {
+			dev_dbg(gna_dev(gna_priv), "total size of the buffers is too big\n");
+			ret = -EINVAL;
+			goto err_zero_patch_user_ptr;
+		}
 
 		if (!gna_validate_ranges(gem_obj_size, 0, buffer->gna.size)) {
 			dev_dbg(gna_dev(gna_priv),
@@ -448,15 +531,19 @@ int gna_enqueue_request(struct gna_compute_cfg *compute_cfg,
 		goto ERR_UNQUEUE_REQUEST;
 	}
 
+	*request_id = score_request->request_id;
+
+	/*
+	 * One reference for the list, and the one from kref_init() goes to the
+	 * work. Both steps under the lock: between them another thread could free
+	 * a buffer, find this request, cancel a work that was not queued yet and
+	 * leave us to queue a corpse.
+	 */
 	kref_get(&score_request->refcount);
 	mutex_lock(&gna_priv->reqlist_lock);
 	list_add_tail(&score_request->node, &gna_priv->request_list);
-	mutex_unlock(&gna_priv->reqlist_lock);
-
-	*request_id = score_request->request_id;
-
 	queue_work(gna_priv->request_wq, &score_request->work);
-	kref_put(&score_request->refcount, gna_request_release);
+	mutex_unlock(&gna_priv->reqlist_lock);
 
 	return 0;
 
@@ -469,7 +556,7 @@ void gna_request_release(struct kref *ref)
 {
 	struct gna_request *score_request =
 		container_of(ref, struct gna_request, refcount);
+	/* the last reference: nobody can be waiting */
 	gna_request_make_zombie(score_request);
-	wake_up_interruptible_all(&score_request->waitq);
 	kfree(score_request);
 }

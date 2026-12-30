@@ -28,6 +28,7 @@
 
 struct workqueue_struct;
 union gna_parameter;
+struct gna_buffer_with_object;
 struct drm_file;
 struct device;
 
@@ -50,21 +51,30 @@ struct gna_device {
 	/* if true, then gna device is processing */
 	bool dev_busy;
 
-	/* the hardware could not be stopped; only used by the ordered workqueue */
+	/*
+	 * The hardware could not be stopped, not even by a function reset. Only
+	 * used by the ordered workqueue, and by remove() after it is drained.
+	 * While it is set, nothing that the hardware can reach is freed.
+	 */
 	bool broken;
+
+	/* buffers of the request that broke it, still mapped, and a reference of its runtime PM */
+	struct gna_buffer_with_object *stuck_buffers;
+	u64 stuck_count;
 	struct wait_queue_head dev_busy_waitq;
 
 	struct list_head request_list;
 	/* protects request_list */
 	struct mutex reqlist_lock;
 	struct workqueue_struct *request_wq;
-	atomic_t request_count;
+	atomic64_t request_count;
 
 	/* requests that are in queue to be run +1 for currently processed one */
 	atomic_t enqueued_requests;
 };
 
 int gna_probe(struct device *parent, struct gna_dev_info *dev_info, void __iomem *iobase, int irq);
+int gna_pm_fini(struct device *dev);
 int gna_getparam(struct gna_device *gna_priv, union gna_parameter *param);
 
 int gna_getparam_ioctl(struct drm_device *dev, void *data,

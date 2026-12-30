@@ -1,0 +1,19 @@
+{
+ "id": "blender-cycles", "name": "Blender Cycles (path tracer, finished program)", "language": "Python scene, C++ renderer", "source_url": "https://www.blender.org/download/", "license": "GPL-3.0-or-later (Blender)", "kind": "CPU and GPU renderer",
+ "match": {"files": ["blender_scenes.py"], "contains": {"blender_scenes.py": "Test scenes for Cycles"}},
+ "programs": ["blender"],
+ "sources": [],
+ "build": [],
+ "run": ["$blender", "-b", "--factory-startup", "--python-exit-code", "3", "-P", "blender_scenes.py", "--", "{scene}", "{w}", "{h}", "{samples}", "{seed}", "out.png", "device={DEVICE}", "threads={T}", "bvh={BVH}", "tile={TILE}"],
+ "output": "out.png", "output_type": "image", "gpu": true,
+ "accept": {"min_psnr": 50.0, "max_large_differences": 0.002, "max_mean_shift": 0.02},
+ "cases": {"tune": [{"scene": "many", "w": "480", "h": "270", "samples": "32", "seed": "1"}], "hidden": [{"scene": "glass", "w": "480", "h": "270", "samples": "32", "seed": "2"}, {"scene": "fog", "w": "480", "h": "270", "samples": "16", "seed": "3"}]},
+ "random": {"vars": {"w": [320, 640, 16], "h": [180, 360, 4], "n": [16, 40, 1], "s": [10, 99999, 1]}, "case": {"scene": "many", "w": "<w>", "h": "<h>", "samples": "<n>", "seed": "<s>"}},
+ "default": {"DEVICE": "CPU", "T": "", "BVH": "", "TILE": ""},
+ "dims": {
+  "DEVICE": {"stage": "run", "values": ["$cycles_devices"], "about": "what computes the picture: the processor, or a graphics chip through CUDA, OptiX, HIP or oneAPI", "topics": ["gpu", "device", "placement"]},
+  "T": {"stage": "run", "values": ["", "$cores", "$threads", "$threads*2"], "about": "number of processor threads; empty: Blender decides", "topics": ["threads", "scheduling"]},
+  "BVH": {"stage": "run", "values": ["", "splits"], "about": "spatial splits in the acceleration structure: longer to build, faster to trace", "topics": ["memory", "ray tracing"]},
+  "TILE": {"stage": "run", "values": ["", "128", "256"], "about": "edge of the tiles in pixels; empty: the whole picture at once", "topics": ["memory", "scheduling"]}
+ }
+}

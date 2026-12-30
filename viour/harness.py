@@ -44,7 +44,7 @@ def draw(r, spec):
     return put(spec['case'])
 class Harness:
     def __init__(s, folder, adapter, facts, seed=1, on=None):
-        s.src = Path(folder).resolve(); s.a = adapter; s.f = facts; s.r = random.Random(seed); s.on = on or (lambda e: None); s.src_hash = apps.tree_hash(s.src); s.criteria = json.dumps([{k: v for k, v in adapter.items() if k != '_file'}, *[sha(Path(adapter['_file']).parent/f) for f in adapter.get('add', {}).values()], compilers()], sort_keys=True); s.id = hashlib.sha256((s.src_hash+s.criteria+json.dumps([facts['main_gpu'], facts['threads']])).encode()).hexdigest()[:16]
+        s.src = Path(folder).resolve(); s.a = adapter; s.f = facts; s.r = random.Random(seed); s.on = on or (lambda e: None); s.src_hash = apps.tree_hash(s.src); s.criteria = json.dumps([{k: v for k, v in adapter.items() if k != '_file'}, *[sha(Path(adapter['_file']).parent/f) for f in adapter.get('add', {}).values()], compilers()], sort_keys=True); s.id = hashlib.sha256((s.src_hash+s.criteria+json.dumps([facts['main_gpu'], facts['threads'], *[facts.get(p) for p in adapter.get('programs', [])]])).encode()).hexdigest()[:16]
         s.dir = paths.STATE/'harness'/adapter['id']/s.id; s.ref = s.dir/'ref'; s.builds = s.dir/'builds'; s.ref.mkdir(parents=True, exist_ok=True); s.builds.mkdir(exist_ok=True); s.default = apps.default(adapter, facts); s.cmp = {}; s.runs = 0; s.mark = secrets.token_hex(3); s.dirs = []; shutil.rmtree(s.dir/'runs', ignore_errors=True)
     # ---- building
     def key(s, c): return hashlib.sha256(json.dumps([{k: v for k, v in c['dims'].items() if s.a['dims'][k]['stage'] != 'run'}, c.get('files') or {}], sort_keys=True).encode()).hexdigest()[:16]
@@ -58,6 +58,9 @@ class Harness:
             if w.startswith('{') and w.endswith('}') and w[1:-1] in dims: out += shlex.split(dims[w[1:-1]]); continue
             out.append(w.format(**{**dims, **case}))
         return out
+    def programs(s):
+        """Folders of finished programs that the adapter starts, for example Blender: readable inside, never writable. What is in /usr is there anyway."""
+        return [Path(p).resolve().parent for n in s.a.get('programs', []) if (p := s.f.get(n)) and not p.startswith('/usr/')]
     def build(s, c, case=0, cases=None):
         """A finished folder for the candidate (from the cache when it was built before). case: number in cases, because a hidden case can change constants of the source."""
         cases = cases or s.a['cases']['tune']; cs = cases[case]; patch = cs.get('patch', []); k = s.key(c)+('-'+hashlib.sha256(json.dumps(patch).encode()).hexdigest()[:6] if patch else ''); d = s.builds/k
@@ -102,7 +105,7 @@ class Harness:
         d = s.dir/'runs'/f'{s.mark}-{s.runs:06d}'; shutil.copytree(b, d, ignore=shutil.ignore_patterns('.ok'), symlinks=True); s.dirs.append(d)       # a new folder: nothing of an earlier run is there
         while len(s.dirs) > 6: shutil.rmtree(s.dirs.pop(0), ignore_errors=True)
         out = d/s.a['output']; nonce = secrets.token_hex(16); env = {k: v for k, v in ((k, v.format(**c['dims'])) for k, v in s.a.get('env', {}).items()) if v}; s.runs += 1
-        r = sandbox.run([paths.BUILD/'viour-clock', *s.fill(s.a['run'], c['dims'], cases[case])], d, timeout, 6000, tasks=4096, ro=[paths.BUILD/'viour-clock'], env=env, gpu=s.a.get('gpu', False), stdin=nonce+'\n')
+        r = sandbox.run([paths.BUILD/'viour-clock', *s.fill(s.a['run'], c['dims'], cases[case])], d, timeout, 6000, tasks=4096, ro=[paths.BUILD/'viour-clock', *s.programs()], env=env, gpu=s.a.get('gpu', False), stdin=nonce+'\n')
         if not r.ok or not plain(out): return {'error': (r.err or r.out)[-800:] or ('it took too long' if r.timed_out else 'no output was written'), 'stage': 'run'}
         line = [x for x in r.out.splitlines() if x.startswith(nonce+' ')]
         if len(line) != 1: return {'error': 'the clock gave no result', 'stage': 'run'}
@@ -134,13 +137,14 @@ class Harness:
         m = {}
         for kind in ('tune', 'hidden'):
             for i in range(len(s.a['cases'][kind])):
-                hs = set()
+                hs = set(); first = None
                 for _ in range(2):
                     r = s.once(c, i, s.a['cases'][kind])
                     if 'error' in r: raise RuntimeError(f"the original program does not work here ({r['stage']}): {r['error'][:600]}")
-                    hs.add(r['hash'])
+                    hs.add(r['hash']); first = first or r
                 n = f'{kind}{i}'+Path(s.a['output']).suffix; shutil.copy(r['out'], s.ref/n); os.chmod(s.ref/n, 0o400); m[n] = sha(s.ref/n)
-                if len(hs) > 1: raise RuntimeError('the original program gives other results in every run: it cannot be judged')
+                # Cycles is honest but not pedantic: two pixels may differ by one step. If two runs of the original pass for each other under the adapter's own limits, that is good enough; "exact" stays exact.
+                if len(hs) > 1 and not s.check(first, s.ref/n)['ok']: raise RuntimeError('the original program gives other results in every run: it cannot be judged')
         (s.ref/'hashes.json').write_text(json.dumps(m)); os.chmod(s.ref/'hashes.json', 0o400)
     def ref_of(s, kind, i): return s.ref/(f'{kind}{i}'+Path(s.a['output']).suffix)
     def measure(s, c, case=0):

@@ -92,13 +92,8 @@ static void gna_delete_file_requests(struct drm_file *file, struct gna_device *g
 	if (!list_empty(reqs_list)) {
 		list_for_each_entry_safe(req, temp_req, reqs_list, node) {
 			if (req->drm_f == file) {
-				bool is_pending;
-
-				list_del_init(&req->node);
-				is_pending = cancel_work_sync(&req->work);
-				if (is_pending)
-					atomic_dec(&gna_priv->enqueued_requests);
-				kref_put(&req->refcount, gna_request_release);
+				/* waits when it is running: afterwards nobody uses req->drm_f */
+				gna_request_cancel(gna_priv, req);
 			}
 		}
 	}
@@ -113,29 +108,6 @@ static void gna_close(struct drm_device *dev, struct drm_file *file)
 	gna_delete_file_requests(file, gna_priv);
 }
 
-static void gna_drm_dev_fini(struct drm_device *dev, void *ptr)
-{
-	/*
-	 * pci_driver.remove() unregisters explicitly, so the node disappears
-	 * at unbind even while a process still holds the device open.  The
-	 * managed action then runs at the final drm_dev_put() and must not
-	 * unregister the same minors a second time.
-	 */
-	if (dev->registered)
-		drm_dev_unregister(dev);
-}
-
-static int gna_drm_dev_init(struct drm_device *dev)
-{
-	int err;
-
-	err = drm_dev_register(dev, 0);
-	if (err)
-		return err;
-
-	return drmm_add_action_or_reset(dev, gna_drm_dev_fini, NULL);
-}
-
 static void gna_pm_init(struct device *dev)
 {
 	pm_runtime_set_autosuspend_delay(dev, 2000);
@@ -143,6 +115,16 @@ static void gna_pm_init(struct device *dev)
 	pm_runtime_mark_last_busy(dev);
 	pm_runtime_allow(dev);
 	pm_runtime_put_noidle(dev);
+}
+
+/* The device stays awake afterwards, with the reference that PCI gave to probe(). */
+int gna_pm_fini(struct device *dev)
+{
+	int ret = pm_runtime_get_sync(dev);
+
+	pm_runtime_dont_use_autosuspend(dev);
+	pm_runtime_forbid(dev);
+	return ret < 0 ? ret : 0;
 }
 
 static irqreturn_t gna_interrupt(int irq, void *priv)
@@ -166,8 +148,9 @@ static int gna_workqueue_init(struct gna_device *gna_priv)
 {
 	const char *name = gna_name(gna_priv);
 
-	/* same strict ordering as create_singlethread_workqueue(), but the worker runs at high priority so GNA requests do not wait behind ordinary tasks on a busy CPU */
-	gna_priv->request_wq = alloc_ordered_workqueue("%s", WQ_HIGHPRI | WQ_MEM_RECLAIM, name);
+	/* same strict ordering as create_singlethread_workqueue(), but the worker runs at high priority so GNA requests do not wait behind ordinary tasks on a busy CPU.
+	 * Freezable: the laptop does not go to sleep in the middle of a request, because the chip will not take the hint. */
+	gna_priv->request_wq = alloc_ordered_workqueue("%s", WQ_HIGHPRI | WQ_MEM_RECLAIM | WQ_FREEZABLE, name);
 	if (!gna_priv->request_wq)
 		return -EFAULT;
 
@@ -182,13 +165,12 @@ static struct drm_gem_object *gna_create_gem_object(struct drm_device *dev,
 
 	shmem = kzalloc(sizeof(*shmem), GFP_KERNEL);
 	if (!shmem)
-		return NULL;
+		return ERR_PTR(-ENOMEM);
 
 	dshmem = &shmem->base;
 
 	/* before a handle exists: user space can guess it and free the object at once */
 	INIT_WORK(&shmem->work, gna_gem_obj_release_work);
-	init_waitqueue_head(&shmem->waitq);
 
 	return &dshmem->base;
 }
@@ -223,18 +205,22 @@ int gna_probe(struct device *parent, struct gna_dev_info *dev_info, void __iomem
 		return PTR_ERR(gna_priv);
 
 	drm_dev = &gna_priv->drm;
-	gna_priv->recovery_timeout_jiffies = msecs_to_jiffies(60*1000);
+	gna_priv->recovery_timeout_jiffies = msecs_to_jiffies(10*1000); /* for the computation alone; system sleep waits 20 s for all of us */;
 	gna_priv->iobase = iobase;
 	gna_priv->info = *dev_info;
 
 	atomic_set(&gna_priv->enqueued_requests, 0);
 
-	if (!(sizeof(dma_addr_t) > 4) ||
-		dma_set_mask(parent, DMA_BIT_MASK(64))) {
-		err = dma_set_mask(parent, DMA_BIT_MASK(32));
-		if (err)
-			return err;
-	}
+	/*
+	 * The page tables hold 32-bit page numbers, so 44 bits is all that can be
+	 * written down; the original asked for 64 and hoped. How many bits the
+	 * hardware really has is not documented. Behind an IOMMU 32 are plenty,
+	 * and nobody has to find out.
+	 */
+	err = dma_set_mask_and_coherent(parent, device_iommu_mapped(parent) ?
+					DMA_BIT_MASK(32) : DMA_BIT_MASK(32 + PAGE_SHIFT));
+	if (err)
+		return err;
 
 	bld_reg = gna_reg_read(gna_priv, GNA_MMIO_IBUFFS);
 	gna_priv->hw_info.in_buf_s = bld_reg & GENMASK(7, 0);
@@ -251,7 +237,7 @@ int gna_probe(struct device *parent, struct gna_dev_info *dev_info, void __iomem
 
 	mutex_init(&gna_priv->mmu_lock);
 
-	atomic_set(&gna_priv->request_count, 0);
+	atomic64_set(&gna_priv->request_count, 0);
 
 	mutex_init(&gna_priv->reqlist_lock);
 	INIT_LIST_HEAD(&gna_priv->request_list);
@@ -263,19 +249,20 @@ int gna_probe(struct device *parent, struct gna_dev_info *dev_info, void __iomem
 		return err;
 
 	err = devm_request_irq(parent, irq, gna_interrupt,
-			IRQF_SHARED, gna_name(gna_priv), gna_priv);
+			0, gna_name(gna_priv), gna_priv);
 	if (err)
 		return err;
 
 	dev_set_drvdata(parent, drm_dev);
 
-	err = gna_drm_dev_init(drm_dev);
-	if (err)
-		return err;
-
 	gna_pm_init(parent);
 
-	return 0;
+	/* The last step that can fail: from here on user space knows us. remove() takes it back. */
+	err = drm_dev_register(drm_dev, 0);
+	if (err)
+		gna_pm_fini(parent);
+
+	return err;
 }
 
 static u32 gna_device_type_by_hwid(u32 hwid)

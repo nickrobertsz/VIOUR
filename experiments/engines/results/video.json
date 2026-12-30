@@ -1,0 +1,432 @@
+{
+ "film": "1920x1080, 150 frames, made by ffmpeg (mandelbrot + noise)",
+ "rounds": 3,
+ "va_driver": "other",
+ "impossible": {},
+ "alone": {
+  "read_only": {
+   "fps": 2233.472,
+   "cpu_ms_per_frame": 0.455,
+   "seconds": 1.679,
+   "fps_all": [
+    2267.2,
+    2232.1,
+    2233.5
+   ]
+  },
+  "enc_x264_veryfast": {
+   "fps": 243.112,
+   "cpu_ms_per_frame": 35.542,
+   "seconds": 1.851,
+   "fps_all": [
+    230.2,
+    243.1,
+    243.6
+   ]
+  },
+  "enc_x264_medium": {
+   "fps": 86.356,
+   "cpu_ms_per_frame": 105.057,
+   "seconds": 3.474,
+   "fps_all": [
+    84.7,
+    86.4,
+    86.4
+   ]
+  },
+  "enc_nvenc_h264_p1": {
+   "fps": 799.148,
+   "cpu_ms_per_frame": 1.315,
+   "seconds": 1.877,
+   "fps_all": [
+    799.1,
+    800.9,
+    787.8
+   ]
+  },
+  "enc_nvenc_h264_p4": {
+   "fps": 461.066,
+   "cpu_ms_per_frame": 1.307,
+   "seconds": 1.952,
+   "fps_all": [
+    463.0,
+    461.1,
+    460.8
+   ]
+  },
+  "enc_nvenc_hevc_p4": {
+   "fps": 389.61,
+   "cpu_ms_per_frame": 1.307,
+   "seconds": 1.925,
+   "fps_all": [
+    391.4,
+    389.0,
+    389.6
+   ]
+  },
+  "enc_qsv_h264": {
+   "fps": 307.535,
+   "cpu_ms_per_frame": 3.272,
+   "seconds": 1.951,
+   "fps_all": [
+    303.2,
+    307.5,
+    311.0
+   ]
+  },
+  "enc_qsv_h264_lowpower": {
+   "fps": 352.278,
+   "cpu_ms_per_frame": 3.113,
+   "seconds": 2.129,
+   "fps_all": [
+    349.5,
+    353.1,
+    352.3
+   ]
+  },
+  "enc_qsv_hevc": {
+   "fps": 60.557,
+   "cpu_ms_per_frame": 3.907,
+   "seconds": 4.954,
+   "fps_all": [
+    60.8,
+    60.6,
+    60.4
+   ]
+  },
+  "dec_cpu": {
+   "fps": 1047.904,
+   "cpu_ms_per_frame": 10.408,
+   "seconds": 2.004,
+   "fps_all": [
+    1061.7,
+    1047.9,
+    1047.9
+   ]
+  },
+  "dec_nvdec": {
+   "fps": 753.39,
+   "cpu_ms_per_frame": 0.241,
+   "seconds": 1.991,
+   "fps_all": [
+    761.4,
+    744.8,
+    753.4
+   ]
+  },
+  "dec_vaapi": {
+   "fps": 853.595,
+   "cpu_ms_per_frame": 0.258,
+   "seconds": 1.933,
+   "fps_all": [
+    851.4,
+    853.6,
+    854.9
+   ]
+  },
+  "scale_cpu": {
+   "fps": 802.139,
+   "cpu_ms_per_frame": 14.336,
+   "seconds": 1.87,
+   "fps_all": [
+    802.1,
+    785.8,
+    802.6
+   ]
+  },
+  "scale_cuda": {
+   "fps": 743.802,
+   "cpu_ms_per_frame": 0.273,
+   "seconds": 1.815,
+   "fps_all": [
+    734.9,
+    743.8,
+    748.8
+   ]
+  },
+  "scale_vaapi": {
+   "fps": 838.841,
+   "cpu_ms_per_frame": 0.362,
+   "seconds": 1.967,
+   "fps_all": [
+    841.8,
+    834.6,
+    838.8
+   ]
+  },
+  "chain_nvidia": {
+   "fps": 718.85,
+   "cpu_ms_per_frame": 0.285,
+   "seconds": 1.878,
+   "fps_all": [
+    725.4,
+    714.3,
+    718.8
+   ]
+  },
+  "chain_intel": {
+   "fps": 363.725,
+   "cpu_ms_per_frame": 0.553,
+   "seconds": 2.062,
+   "fps_all": [
+    354.9,
+    369.8,
+    363.7
+   ]
+  },
+  "chain_intel_to_nvidia": {
+   "fps": 608.519,
+   "cpu_ms_per_frame": 2.475,
+   "seconds": 1.972,
+   "fps_all": [
+    606.4,
+    609.8,
+    608.5
+   ]
+  }
+ },
+ "cuda_alone_kernels_per_s": {
+  "cuda_math": [
+   49.2,
+   60.3,
+   50.39
+  ],
+  "cuda_mem": [
+   49.71,
+   49.98,
+   49.63
+  ]
+ },
+ "pairs": {
+  "enc_nvenc_h264_p1 | cuda_math": {
+   "fps": 421.5,
+   "of_alone": 0.527,
+   "fps_all": [
+    421.5,
+    442.9,
+    421.5
+   ],
+   "cuda_of_alone": 0.87
+  },
+  "enc_nvenc_h264_p1 | cuda_mem": {
+   "fps": 410.4,
+   "of_alone": 0.514,
+   "fps_all": [
+    410.4,
+    410.3,
+    412.2
+   ],
+   "cuda_of_alone": 0.837
+  },
+  "enc_nvenc_h264_p4 | cuda_math": {
+   "fps": 398.2,
+   "of_alone": 0.864,
+   "fps_all": [
+    397.9,
+    401.2,
+    398.2
+   ],
+   "cuda_of_alone": 0.86
+  },
+  "dec_nvdec | cuda_math": {
+   "fps": 669.3,
+   "of_alone": 0.888,
+   "fps_all": [
+    670.2,
+    669.3,
+    667.6
+   ],
+   "cuda_of_alone": 0.854
+  },
+  "dec_nvdec | cuda_mem": {
+   "fps": 464.8,
+   "of_alone": 0.617,
+   "fps_all": [
+    463.1,
+    465.0,
+    464.8
+   ],
+   "cuda_of_alone": 0.872
+  },
+  "scale_cuda | cuda_math": {
+   "fps": 656.9,
+   "of_alone": 0.883,
+   "fps_all": [
+    661.4,
+    655.3,
+    656.9
+   ],
+   "cuda_of_alone": 0.785
+  },
+  "enc_nvenc_h264_p1 | dec_nvdec": {
+   "fps": 786.6,
+   "of_alone": 0.984,
+   "fps_all": [
+    790.3,
+    786.6,
+    784.5
+   ]
+  },
+  "dec_nvdec | enc_nvenc_h264_p1": {
+   "fps": 709.6,
+   "of_alone": 0.942,
+   "fps_all": [
+    712.6,
+    709.6,
+    708.5
+   ]
+  },
+  "enc_nvenc_h264_p1 | enc_nvenc_h264_p1": {
+   "fps": 420.8,
+   "of_alone": 0.527,
+   "fps_all": [
+    420.8,
+    421.1,
+    420.6
+   ]
+  },
+  "enc_nvenc_h264_p1 | enc_qsv_h264_lowpower": {
+   "fps": 736.4,
+   "of_alone": 0.921,
+   "fps_all": [
+    728.9,
+    736.4,
+    745.9
+   ]
+  },
+  "enc_qsv_h264_lowpower | enc_nvenc_h264_p1": {
+   "fps": 208.9,
+   "of_alone": 0.593,
+   "fps_all": [
+    208.9,
+    212.5,
+    208.0
+   ]
+  },
+  "enc_qsv_h264_lowpower | enc_qsv_h264_lowpower": {
+   "fps": 239.1,
+   "of_alone": 0.679,
+   "fps_all": [
+    239.1,
+    241.5,
+    238.8
+   ]
+  },
+  "enc_qsv_h264 | enc_qsv_h264": {
+   "fps": 183.8,
+   "of_alone": 0.598,
+   "fps_all": [
+    183.9,
+    183.8,
+    182.5
+   ]
+  },
+  "dec_vaapi | dec_vaapi": {
+   "fps": 842.3,
+   "of_alone": 0.987,
+   "fps_all": [
+    842.7,
+    837.1,
+    842.3
+   ]
+  },
+  "dec_vaapi | enc_qsv_h264_lowpower": {
+   "fps": 695.6,
+   "of_alone": 0.815,
+   "fps_all": [
+    706.0,
+    695.6,
+    695.6
+   ]
+  },
+  "dec_vaapi | cuda_mem": {
+   "fps": 858.0,
+   "of_alone": 1.005,
+   "fps_all": [
+    858.5,
+    855.4,
+    858.0
+   ],
+   "cuda_of_alone": 1.009
+  },
+  "enc_qsv_h264_lowpower | cuda_mem": {
+   "fps": 350.3,
+   "of_alone": 0.994,
+   "fps_all": [
+    350.3,
+    354.1,
+    347.7
+   ],
+   "cuda_of_alone": 1.004
+  },
+  "chain_intel | chain_nvidia": {
+   "fps": 366.0,
+   "of_alone": 1.006,
+   "fps_all": [
+    366.0,
+    367.5,
+    364.8
+   ]
+  },
+  "chain_nvidia | chain_intel": {
+   "fps": 723.1,
+   "of_alone": 1.006,
+   "fps_all": [
+    725.0,
+    723.1,
+    718.5
+   ]
+  }
+ },
+ "quality": {
+  "x264_veryfast": {
+   "psnr_db": 33.225692,
+   "ssim": 0.962286,
+   "mbit_s": 9.304505599999999
+  },
+  "x264_medium": {
+   "psnr_db": 33.923836,
+   "ssim": 0.967678,
+   "mbit_s": 9.3311136
+  },
+  "nvenc_h264_p1": {
+   "psnr_db": 33.241174,
+   "ssim": 0.959248,
+   "mbit_s": 8.8243808
+  },
+  "nvenc_h264_p4": {
+   "psnr_db": 33.290414,
+   "ssim": 0.959736,
+   "mbit_s": 8.7928256
+  },
+  "nvenc_hevc_p4": {
+   "psnr_db": 34.570019,
+   "ssim": 0.968375,
+   "mbit_s": 9.2137312
+  },
+  "qsv_h264": {
+   "psnr_db": 32.728975,
+   "ssim": 0.957112,
+   "mbit_s": 8.7257152
+  },
+  "qsv_h264_lowpower": {
+   "psnr_db": 34.048667,
+   "ssim": 0.965165,
+   "mbit_s": 11.7251776
+  },
+  "qsv_hevc": {
+   "psnr_db": 34.246137,
+   "ssim": 0.96616,
+   "mbit_s": 8.5495936
+  }
+ },
+ "decoders_agree": {
+  "md5": {
+   "cpu": "MD5=db96692e2cf844829e0fa5e5f17be727",
+   "nvdec": "MD5=db96692e2cf844829e0fa5e5f17be727",
+   "vaapi": "MD5=db96692e2cf844829e0fa5e5f17be727"
+  },
+  "nvdec": true,
+  "vaapi": true
+ }
+}

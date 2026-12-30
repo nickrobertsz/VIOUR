@@ -2,7 +2,7 @@
 
 VIOUR optimises a program when it has an *adapter* for it: a JSON file in `viour/adapters/` or, for your own ones, in `config/adapters/`. For any other folder it reports what it finds there (languages, interfaces, build systems, programs without source) and changes nothing.
 
-Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is.
+Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is. `blender-cycles` is different: Blender is used as a finished program, and the scenes are ours (`examples/blender`).
 
 ## An adapter
 
@@ -18,6 +18,7 @@ Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blisla
 | `ideas` | concrete source changes for a worker, one task each |
 | `ordered`, `fit` (in a setting) | the values have an order; how many bytes a step needs and which cache they should fit |
 | `numbers` | numbers that follow from a setting, for example the tile of a kernel |
+| `programs` | finished programs that are started and not built, for example `blender`; their folder can be read inside the sandbox, not written |
 | `cases` | `tune` is used by the search; `hidden` only by the judge |
 | `random` | a case with numbers that are drawn at the moment of the verdict |
 
@@ -34,6 +35,14 @@ Commands of an adapter are run as they are. Read an adapter from somebody else b
 5. Then pairs of original and candidate run in random order. The gain must be larger than the uncertainty in the known case and in the cases drawn at random, and no case may become more than 10 % slower. A program that stores the right answer of the known case therefore gets INCONCLUSIVE.
 
 Verdicts: ACCEPTED, REJECTED, INCONCLUSIVE, FAILED TO BUILD, FAILED TO EXECUTE, UNSUPPORTED. `tests/test_harness.py` tries 18 cheating, broken or useless candidates, one honest improvement, a changed reference, and folders with links or pipes in them.
+
+## Blender
+
+`./viour.sh optimize examples/blender` searches the settings that must not change the picture: device (processor, CUDA, OptiX, HIP, oneAPI, as the machine has them), threads, acceleration structure, tiles. Samples and denoising are not settings here, because they do change it.
+
+A path tracer makes noise, so the limit was measured (480×270, 32 samples, three scenes): the same scene and seed on processor, CUDA and OptiX differ by 59 dB or more; 29 instead of 32 samples already give 31 dB or less. The limit is 50 dB. Two runs on the processor can differ in two pixels by one step; the judge accepts that when both pass for each other under the same limits.
+
+First verdict, 2026-12-30, on an i7-11800H with an RTX 3050 Ti Laptop: OptiX instead of the processor ACCEPTED, time ×0.53 (95 % 0.52 to 0.54) in the known scene, ×0.83 and ×0.81 in the two hidden ones, ×0.67 in the random ones. The time contains the start of Blender and the building of the scene, about the same for all, so longer renders should gain more; that was not measured. No other setting brought a clear gain on top.
 
 ## Changes written by a language model
 

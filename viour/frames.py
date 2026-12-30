@@ -17,7 +17,7 @@ def low_fps(ms, share):
         return None
     k = max(1, int(len(ms) * share))
     w = sorted(ms, reverse=True)[:k]
-    return 1000.0 / sum(w) / k
+    return 1000.0 * k / sum(w)
 
 
 def stutters(ms, factor=2.0, window=30):

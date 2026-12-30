@@ -19,7 +19,6 @@ def facts(log):
     temp = log.get('temperature', None)
     temp_c = None if temp is None else temp - 273
     hours = log.get('power_on_hours', 0)
-    media = log.get('media_errors', 0)
     pct = log.get('percent_used', 0)
     written_tb = written * 512000 / 1e12
     read_tb = read * 512000 / 1e12
@@ -36,9 +35,10 @@ def facts(log):
 def judge(log):
     reasons = []
     state = 'ok'
+    order = {'dead': 0, 'replace': 1, 'worn': 2, 'watch': 3, 'ok': 4}
     def set_state(s):
         nonlocal state
-        if s < state:
+        if order[s] < order[state]:
             state = s
 
     if log.get('critical_warning', 0) & 0x8:
@@ -73,3 +73,4 @@ def may_test(judgement, backed_up):
     if not backed_up:
         return (False, 'no backup')
     return (True, '')
+

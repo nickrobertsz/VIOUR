@@ -1,0 +1,31 @@
+photo 1500 x 1435, unit 138 x 268
+  1 1.000 at   291   294 as it is
+  2 0.963 at  1164   294 left-right
+  3 0.941 at   872   558 upside down
+  4 0.936 at  1164   558 turned
+  5 0.935 at   872   294 as it is
+  6 0.919 at  1164   826 turned
+  7 0.919 at   583   294 left-right
+  8 0.908 at   291   557 upside down
+  9 0.907 at   582   558 turned
+ 10 0.904 at   290   826 upside down
+ 11 0.389 at  1386   833 left-right
+ 12 0.382 at   865  1243 quarter turn 3
+ 13 0.353 at  1354   330 quarter turn 2
+ 14 0.351 at   795   893 upside down
+ 15 0.341 at   659   893 turned
+ 16 0.340 at   593  1238 turned
+ 17 0.338 at  1056  1243 quarter turn 3
+ 18 0.328 at  1072   563 as it is
+ 19 0.328 at   519  1029 upside down
+ 20 0.328 at   492   563 as it is
+ 21 0.326 at   480  1238 quarter turn 3
+ 22 0.325 at  1361   218 quarter turn 1
+ 23 0.323 at  1198  1254 quarter turn 2
+ 24 0.322 at   383   563 left-right
+ 25 0.322 at   964   563 left-right
+ 26 0.320 at  1350   419 quarter turn 4
+ 27 0.319 at  1350   682 quarter turn 3
+ 28 0.319 at   935  1026 turned
+ 29 0.319 at   765   556 quarter turn 3
+ 30 0.318 at   783  1239 upside down

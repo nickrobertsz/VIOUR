@@ -4,7 +4,7 @@ Started 2026-12-30. Questions, from the end of the first report:
 
 1. Does a hardware profile pay for itself when a program has many more settings?
 2. Does the small model make useful source changes when it is given one concrete change?
-3. Does it work on other machines? (needs a second machine)
+3. Does it work on other machines? (not tested by us: there is no second machine, owner, 2026-12-30; the code is public and whoever wants to can test it)
 4. Why were some shaders 2.8 times slower for a while?
 
 All numbers are from the first machine.
@@ -92,4 +92,4 @@ B against S: ×0.93 (0.11 to 1.01), inconclusive: in four rounds both were good,
 
 - Blender as the next program.
 - The slow shaders. Not started.
-- A second machine.
+- Other machines: left to other people, see question 3. The program must be easy to run there, and say clearly what was tested only on ours.

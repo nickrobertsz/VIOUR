@@ -6,8 +6,14 @@ For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, 
 
 **Done:** all stages; see the report. c-ray ×0.70, vk-mandelbrot ×0.87, five-way done, browser and emergency stop tested.
 
-**Next:** the experiment SBFC is done: a profile adds nothing for BLISlab, the order of the search mattered (see the notes). Now the real check `./viour.sh fiveway apps/src/blislab-step3 --ways SB --budget 120 --rounds 5` (30 minutes; the user allows tests by day), then Blender (`third_party/blender-download`, `viour/adapters/files/blender_scenes.py`, not yet run). Then the slow shaders, then issues on GitHub. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
+**The repository is PUBLIC** since 2026-12-30, by the owner. Everything pushed, issues included, can be read by everyone: no private data, no contents that belong to others.
+
+**Done, 2026-12-30:** SBFC and the real check S against B (see `docs/CAMPAIGN-02.md`); the update check (`./viour.sh update`); the question whether the RTX 3050 Ti has switched-off units: very probably not, `research/gpu-topology/README.md`. No hardware change follows from it without the owner's decision.
+
+**Incident, 2026-12-30 10:39:** a Blender render that was started outside the sandbox took 7.5 GB (scene `many`), the kernel stopped it together with the terminal, and the watchdog set the emergency stop. The supervisor was started again afterwards. Rule: every render or test has a memory limit (the sandbox, or `systemd-run --user --scope -p MemoryMax=...`).
+
+**Next:** Blender: a much lighter scene `many`, then the adapter and the judge with a reference picture (`viour/adapters/files/blender_scenes.py`, not committed; do not run `many` as it is). Then the second Codex review of the GNA driver (stays unloaded), the slow shaders, the operating system queue in `docs/NOBARA.md`, issues on GitHub. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
 
 **Also queued (owner, 2026-12-30):** VIOUR for the operating system, see `docs/NOBARA.md`. No reboot, no loading of drivers, no change to the boot chain before the owner is home and says so.
 
-**Rules:** Only the console that is set up as a worker in `config/workers.json`. No installs, no driver or network changes. The repository is private. Do not touch other projects. Attribution lines in commits.
+**Rules:** Only the console that is set up as a worker in `config/workers.json`. No installs, no driver or network changes. The repository is public. Do not touch other projects. Attribution lines in commits.

@@ -12,7 +12,7 @@ def _read_file(root: str, rel: str) -> str:
 
 def vmstat(root='/') -> dict:
     out = {}
-    for line in _read_file(root, 'vmstat').splitlines():
+    for line in _read_file(root, 'proc/vmstat').splitlines():
         parts = line.split()
         if len(parts) != 2:
             continue
@@ -26,7 +26,7 @@ def vmstat(root='/') -> dict:
 def pressure(root='/') -> dict:
     out = {}
     for name in ('cpu', 'memory', 'io'):
-        text = _read_file(root, f'pressure/{name}')
+        text = _read_file(root, f'proc/pressure/{name}')
         for line in text.splitlines():
             parts = line.split()
             if len(parts) < 2:
@@ -49,7 +49,7 @@ def pressure(root='/') -> dict:
 
 def meminfo(root='/') -> dict:
     out = {}
-    for line in _read_file(root, 'meminfo').splitlines():
+    for line in _read_file(root, 'proc/meminfo').splitlines():
         parts = line.split()
         if len(parts) < 3:
             continue
@@ -67,7 +67,7 @@ def meminfo(root='/') -> dict:
 
 def disks(root='/') -> dict:
     out = {}
-    text = _read_file(root, 'diskstats')
+    text = _read_file(root, 'proc/diskstats')
     for line in text.splitlines():
         parts = line.split()
         if len(parts) < 10:
@@ -89,7 +89,7 @@ def disks(root='/') -> dict:
 
 
 def context(root='/') -> dict:
-    text = _read_file(root, 'stat')
+    text = _read_file(root, 'proc/stat')
     out = {}
     for line in text.splitlines():
         parts = line.split()

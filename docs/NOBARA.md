@@ -42,7 +42,7 @@ A change is a folder `patches/ID` with `patch.json`: `kind` (`module`: own sourc
 - The chip is there: PCI `0000:00:08.0`, `8086:9a11`, visible to the system, its registers have an address, in an IOMMU group of its own number (5). No driver is bound, and this kernel has none.
 - The driver never became part of Linux. Intel posted five versions (2021 to 2022). Intel's own kernel tree has an older form up to 6.1. Its library is archived.
 - A community port of version 5 was tested by its author on 7.3.4 with a newer chip (GNA 3.5). It names our chip, but nothing shows that it was run on one.
-- It is in `patches/gna`. Reading it brought five faults, fixed in our copy (more after the first review, below): buffers stayed mapped after a failed start; a read past the end of a buffer in GMM mode; one program's free could cancel the job of another one; a wrong job counter; a race when an object is made. **Never loaded so far.**
+- It is in `patches/gna`. Reading it brought five faults, fixed in our copy (more after the first review, below): buffers stayed mapped after a failed start; a read past the end of a buffer in GMM mode; one program's free could cancel the job of another one; a wrong job counter; a race when an object is made. First loaded on 2026-12-30, see below.
 - Review 1 by Codex: the fixes are sound as far as reading can tell, verdict "changes required". Fixed since: a chip that does not stop loses its access to memory before buffers are unmapped, and is not used again; removal waits for running work and later work touches no register; a job's number was read after its last reference. A test on hardware that nobody would miss does not exist here, so the first load is the owner's decision.
 - Reviews 2 to 5 by Codex, same day: changes required three times, then **"acceptable for a supervised first load with the owner present"**. The approval is bound to exactly these files (`patch.json`); reports of the last two rounds in `patches/gna/reviews`. What changed:
   - *Stopping.* The original asked the chip to stop and took a bit for the answer that is 0 after a timeout anyway. Now only a clean finish counts, together with the PCI bit for pending transactions. Everything else loses its access to memory and gets a function reset. If that fails too, the device is switched off and its memory is never given to anybody else.
@@ -51,9 +51,26 @@ A change is a folder `patches/ID` with `patch.json`: `kind` (`module`: own sourc
 - Cannot be settled by reading: Intel publishes no register description of this chip (searched 2026-12-30; only general datasheet pages). So it is open whether "finished" really means that the last write has arrived, whether the chip works at once after a reset, and whether it survives sleep. The IOMMU is on and limits a stray access to the buffers of the driver.
 - Known and left alone: after two failed resets in a row the device stays awake until the next restart.
 
-**First load, when the owner says so.** Not needed for it: a restart, a change to the boot files, or a signature (Secure Boot is off). The module is loaded once by hand and is gone after a restart. Risk: the likely bad case is that the driver refuses the device or a job ends with an error. The unlikely one is that the machine hangs and has to be switched off, with the loss of unsaved work. Steps, stop at the first warning of the kernel: save everything; load without any job; read the parameters; unload and load again; make and free memory; one small known job, checked by the interrupt counter and the cycle counters; idle and wake; sleep only on another day.
+**First load, 2026-12-30, 13:51, on the owner's word: the chip works.** `experiments/gna/gnatest.c` talks to the driver directly, without Intel's library, so nothing can be computed by the processor in secret. The job format was read in Intel's archived library.
+
+- Reset, interrupt, parameters (GNA 2.0, 24 KB input buffer), memory (100 buffers), automatic sleep and wake: fine, no warning of the kernel.
+- 1,169 matrix jobs (16-bit factors, 32-bit sums, 64×32 to 12,288×8,192), two programs at once included: every value equal to the processor's, nothing written behind the output, and exactly 1,169 interrupts. The chip counted its own cycles for each job. That is hardware, not emulation.
+
+| Inputs × outputs | GNA, whole job | One processor thread, only the arithmetic |
+|---|---|---|
+| 64 × 32 | 0.019 ms | 0.0001 ms |
+| 512 × 512 | 0.21 ms | 0.012 ms |
+| 2,048 × 2,048 | 3.3 ms | 0.25 ms |
+| 12,288 × 8,192 | 70 ms | 8.9 ms |
+
+- So here it is 8 to 18 times slower than one thread for jobs from 512 × 512 up. It waits for memory in 92 % of its cycles; the largest matrix arrives with about 2.9 GB/s. After its sleep (2 s without work) the first job takes about 12 ms.
+- Not measured: power, which is the reason why such a chip exists; 8-bit factors; up to 8 inputs that share one matrix, which would use each read of the memory 8 times.
+- Not tested: unloading (KWin opens every graphics device, this one too, and keeps the module in use), sleep of the whole laptop, recovery after a real hang.
+- The module is loaded until the next restart and not installed.
+
+**The plan for the first load, as it was.** Not needed for it: a restart, a change to the boot files, or a signature (Secure Boot is off). The module is loaded once by hand and is gone after a restart. Risk: the likely bad case is that the driver refuses the device or a job ends with an error. The unlikely one is that the machine hangs and has to be switched off, with the loss of unsaved work. Steps, stop at the first warning of the kernel: save everything; load without any job; read the parameters; unload and load again; make and free memory; one small known job, checked by the interrupt counter and the cycle counters; idle and wake; sleep only on another day.
 - Builds for 7.3.8-201 without compiler warnings about the code (2026-12-30). Not for the eac kernel, whose development files are not installed.
-- Not known yet: whether the chip works here, its speed, its power. Results of the library's software mode will never be reported as GNA.
+- Results of the library's software mode will never be reported as GNA.
 
 ## Baseline and first settings, 2026-12-30
 

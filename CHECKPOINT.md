@@ -12,11 +12,11 @@ For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, 
 
 **Incident, 2026-12-30 10:39:** a Blender render that was started outside the sandbox took 7.5 GB (scene `many`), the kernel stopped it together with the terminal, and the watchdog set the emergency stop. The supervisor was started again afterwards. Rule: every render or test has a memory limit (the sandbox, or `systemd-run --user --scope -p MemoryMax=...`).
 
-**Done, 2026-12-30, afternoon:** baseline and settings trial (`docs/NOBARA.md`: no change recommended); copy engines and video engines (`docs/HARDWARE.md`); drive check `experiments/drive/doctor.py`; the card tests now really run their asserts (five modules had bugs, repaired); Blender adapter and judge (`docs/APPLICATIONS.md`); GNA driver after five Codex reviews: acceptable for a supervised first load with the owner present. **It was never loaded.** Any change to its files makes the approval void.
+**Done, 2026-12-30, afternoon:** baseline and settings trial (`docs/NOBARA.md`: no change recommended); copy engines and video engines (`docs/HARDWARE.md`); drive check `experiments/drive/doctor.py`; the card tests now really run their asserts (five modules had bugs, repaired); Blender adapter and judge (`docs/APPLICATIONS.md`); GNA driver after five Codex reviews: acceptable for a supervised first load with the owner present. **Loaded on 2026-12-30 at 13:51 with the owner's yes: the chip works**, 1,169 correct jobs (`docs/NOBARA.md`). Loaded until the next restart only. Any change to its files makes the approval void.
 
-**Next, with the owner:** first load of the GNA driver (steps in `docs/NOBARA.md`); a game with scx_lavd and frame times; the internal Intel SSD after the owner's backup (an erase only with a separate yes); whether to install the complete Intel video driver.
+**Next, with the owner:** GNA: unloading, sleep of the laptop; a game with scx_lavd and frame times; the internal Intel SSD after the owner's backup (an erase only with a separate yes); whether to install the complete Intel video driver.
 
-**Next, without the owner:** reading for optical flow and the audio DSP; video engines beside graphics; the slow shaders; custom kernel in a virtual machine; issues on GitHub; the final hardware report. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
+**Next, without the owner:** GNA power, 8-bit factors and shared matrices against the processor; reading for optical flow and the audio DSP; video engines beside graphics; the slow shaders; custom kernel in a virtual machine; issues on GitHub; the final hardware report. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
 
 **Also queued (owner, 2026-12-30):** VIOUR for the operating system, see `docs/NOBARA.md`. No reboot, no loading of drivers, no change to the boot chain before the owner is home and says so.
 

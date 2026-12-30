@@ -1,0 +1,5 @@
+{"inputs": 64, "outputs": 32, "jobs": 200, "wrong_jobs": 0, "ms_median": 0.0186, "ms_min": 0.0178, "ms_max": 11.9107, "cycles": 1657, "stalled": 1593, "cpu_one_thread_ms": 0.0001}
+{"inputs": 512, "outputs": 512, "jobs": 200, "wrong_jobs": 0, "ms_median": 0.2143, "ms_min": 0.2096, "ms_max": 0.2553, "cycles": 67578, "stalled": 61946, "cpu_one_thread_ms": 0.0117}
+{"inputs": 2048, "outputs": 2048, "jobs": 100, "wrong_jobs": 0, "ms_median": 3.3134, "ms_min": 2.9982, "ms_max": 3.6663, "cycles": 1148470, "stalled": 1060406, "cpu_one_thread_ms": 0.2500}
+{"inputs": 8192, "outputs": 1024, "jobs": 50, "wrong_jobs": 0, "ms_median": 6.4576, "ms_min": 5.7907, "ms_max": 6.8650, "cycles": 2326237, "stalled": 2151133, "cpu_one_thread_ms": 0.6597}
+{"inputs": 12288, "outputs": 8192, "jobs": 10, "wrong_jobs": 0, "ms_median": 70.3905, "ms_min": 68.5376, "ms_max": 71.8689, "cycles": 25578732, "stalled": 23481580, "cpu_one_thread_ms": 8.9335}

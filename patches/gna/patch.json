@@ -21,5 +21,11 @@
   "date": "2026-12-30",
   "rounds": 5,
   "condition": "a supervised first load with the owner present, in the steps of reviews/codex-round-4.md; not for loading by itself"
+ },
+ "measured": {
+  "kernel": "7.3.8-201.nobara.fc44.x86_64",
+  "digest": "ed526cbfd489cde73fa629fbb852680b61a7d4c453ff8575da6fc362dfa21df7",
+  "date": "2026-12-30",
+  "result": "loaded; 1169 jobs correct with 1169 interrupts; not tested: unloading, system sleep, recovery after a hang"
  }
 }

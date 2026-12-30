@@ -1,3 +1,6 @@
+"""Which chip should do the background work? Decided by measurements, because everybody has an opinion and only some have a stopwatch."""
+
+
 def median(v):
     if not v:
         return None
@@ -32,17 +35,11 @@ def effect(runs, main, task):
             paces.append(r['pace'])
     if not ratios:
         return None
-    keeps = median([r['speed'] for r in target_runs if r['round'] in none_by_round]) / median([none_by_round[r['round']]['speed'] for r in target_runs if r['round'] in none_by_round])
-    # Wait, 'keeps' is median of speed / speed of the none run. 
-    # Actually it says: 'keeps' = median of speed / speed of the none run
-    # But there are multiple rounds. It likely means median of (speed / none_speed) per round?
-    # Let's check the test: scene@small: 98/100=0.98, 200/200=1.0, 49/50=0.98. Median of these is 0.98.
-    # So 'keeps' is median of the ratios.
     keeps = median(ratios)
-    low = min(ratios) if ratios else None
-    high = max(ratios) if ratios else None
-    p99 = median(p99s) if p99s else None
-    pace = min(paces) if paces else None
+    low = min(ratios)
+    high = max(ratios)
+    p99 = median(p99s)
+    pace = median(paces)     # one slow round is noise, not a verdict
     return {
         'keeps': keeps,
         'low': low,
@@ -70,7 +67,7 @@ def candidates(runs, main, kind):
     return result
 
 
-def choose(runs, main, kind, margin=0.03, min_pace=0.95):
+def choose(runs, main, kind, margin=0.03, min_pace=0.9):
     cands = candidates(runs, main, kind)
     if not cands:
         return {'chip': None, 'reason': 'no measurement', 'ranking': []}
@@ -101,7 +98,7 @@ def choose(runs, main, kind, margin=0.03, min_pace=0.95):
     return {'chip': chip, 'reason': reason, 'ranking': ranking}
 
 
-def table(runs, margin=0.03, min_pace=0.95):
+def table(runs, margin=0.03, min_pace=0.9):
     result = {}
     for r in runs:
         main = r['main']
@@ -115,4 +112,3 @@ def table(runs, margin=0.03, min_pace=0.95):
             if k not in result[main]:
                 result[main][k] = choose(runs, main, k, margin, min_pace)
     return result
-

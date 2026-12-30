@@ -24,8 +24,9 @@ def main():
     p = s.add_parser('cancel'); p.add_argument('id', nargs='?')
     p = s.add_parser('update', help='after a system update: what changed, do kernels and boot files belong together, do our changes still fit; installs nothing'); p.add_argument('--no-build', action='store_true'); p.add_argument('--digest', metavar='ID', help='the fingerprint that a review or a measurement of a change has to name')
     p = s.add_parser('jobs')
+    p = s.add_parser('place', help='which chip should do background work on this machine; `viour place scene -- PROGRAM ...` starts a program there'); p.add_argument('kind', nargs='?', choices=['video', 'scene', 'net']); p.add_argument('--main', default='any', choices=['any', 'game', 'cuda', 'cpu']); p.add_argument('--measure', action='store_true', help='about 10 minutes'); p.add_argument('--json', action='store_true')
     p = s.add_parser('inspect'); p.add_argument('folder')
-    a, rest = ap.parse_known_args()
+    argv = sys.argv[1:]; cut = argv.index('--') if argv[:1] == ['place'] and '--' in argv else len(argv); a, rest = ap.parse_known_args(argv[:cut]); a.program = argv[cut+1:]
     if a.c == 'supervise':
         from . import dory; supervisor.Run(a.workers or list(dory.workers()), a.once).go()
     elif a.c == 'stop': supervisor.stop('command'); print('Stopped: all sandboxed programs and the supervisor. `viour resume` allows work again.')
@@ -58,6 +59,7 @@ def main():
         if a.digest: print(next(update.digest(p) for p in update.load() if p['id'] == a.digest)); return
         if not a.no_build and machine.measuring(): sys.exit('A measurement is running. Try again later, or use --no-build.')
         print(update.show(update.prepare(not a.no_build, lambda x: print('trying', x, flush=True))))
+    elif a.c == 'place': from . import background; background.command(a)
     elif a.c == 'inspect': from . import apps; print(json.dumps(apps.report(a.folder), indent=1))
     elif a.c == 'log':
         for r in events.read(a.n): print(line(r))

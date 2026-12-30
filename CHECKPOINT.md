@@ -2,7 +2,7 @@
 
 For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, `docs/PROJECT-CONTEXT.md` and `docs/SUPERVISION.md`.
 
-**Running:** tmux session `viour` with the windows supervisor, watchdog and ui. All 34 tasks are done. Start again with `./viour.sh supervise`, `./viour.sh watchdog`, `./viour.sh ui --no-browser` (never write the output of `ui` to a log: it contains the key).
+**Running:** tmux session `viour` with the windows supervisor, watchdog and ui. All 35 tasks are done. Start again with `./viour.sh supervise`, `./viour.sh watchdog`, `./viour.sh ui --no-browser` (never write the output of `ui` to a log: it contains the key).
 
 **Done:** all stages; see the report. c-ray ×0.70, vk-mandelbrot ×0.87, five-way done, browser and emergency stop tested.
 
@@ -16,9 +16,9 @@ For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, 
 
 **Next, with the owner:** GNA: unloading, sleep of the laptop; a game with scx_lavd and frame times; the internal Intel SSD after the owner's backup (an erase only with a separate yes). The complete Intel video driver is installed since 2026-12-30.
 
-**Owner, 2026-12-30: speed first, the laptop is on mains power most of the time.** Done after that: GNA modes, cache and energy; placement of background work (`docs/HARDWARE.md`).
+**Owner, 2026-12-30: speed first, the laptop is on mains power most of the time.** Done after that: GNA modes, cache and energy; placement of background work (`docs/HARDWARE.md`), and the rule from it: `./viour.sh place`.
 
-**Next, without the owner:** a rule in VIOUR that chooses the chip for background work from such measurements; reading for optical flow and the audio DSP; video engines beside graphics; the slow shaders; custom kernel in a virtual machine; issues on GitHub; the final hardware report. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
+**Next, without the owner:** reading for optical flow and the audio DSP; video engines beside graphics; the slow shaders; custom kernel in a virtual machine; issues on GitHub; the final hardware report. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
 
 **Also queued (owner, 2026-12-30):** VIOUR for the operating system, see `docs/NOBARA.md`. No reboot, no loading of drivers, no change to the boot chain before the owner is home and says so.
 

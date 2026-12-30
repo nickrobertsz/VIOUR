@@ -67,7 +67,14 @@ Both were checked in a replay: the real search on a virtual clock, with the time
 - Cache sizes first made the search worse: it spent its time on block sizes while the kernel was still slow.
 - What helps is the order. Settings without an order (kernel, compiler, flags) come first, sizes last; the steps around the best settings look at the sizes again.
 
-The replay uses the times of the same program that led to the change. A real run of S and B with the new order is the next check, other programs after that.
+The replay uses the times of the same program that led to the change. A real run followed (S and B, 5 rounds, same day):
+
+| Way | Time against the original | Rounds that found a top kernel |
+|---|---|---|
+| S simple search | ×0.068 (0.063 to 0.652) | 4 of 5 |
+| B with the new order | ×0.065 (0.063 to 0.067) | 5 of 5 |
+
+B against S: ×0.93 (0.11 to 1.01), inconclusive: in four rounds both were good, in one S found next to nothing. The gain is reliability, not a faster best result. Still the same program; others have to confirm it.
 
 ## Changes to VIOUR
 
@@ -83,7 +90,6 @@ The replay uses the times of the same program that led to the change. A real run
 
 ## Open
 
-- The real check of the new order (S and B, 5 rounds).
 - Blender as the next program.
 - The slow shaders. Not started.
 - A second machine.

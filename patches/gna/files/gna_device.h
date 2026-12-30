@@ -49,6 +49,9 @@ struct gna_device {
 
 	/* if true, then gna device is processing */
 	bool dev_busy;
+
+	/* the hardware could not be stopped; only used by the ordered workqueue */
+	bool broken;
 	struct wait_queue_head dev_busy_waitq;
 
 	struct list_head request_list;

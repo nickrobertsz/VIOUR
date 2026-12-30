@@ -5,6 +5,8 @@
 #include <drm/drm_gem.h>
 #include <drm/drm_gem_shmem_helper.h>
 
+#include <drm/drm_drv.h>
+#include <linux/pci.h>
 #include <linux/atomic.h>
 #include <linux/device.h>
 #include <linux/kernel.h>
@@ -101,7 +103,7 @@ static void gna_request_process(struct work_struct *work)
 	struct gna_request *score_request;
 	struct gna_device *gna_priv;
 	unsigned long hw_timeout;
-	int ret;
+	int ret, idx;
 	u64 i;
 
 	score_request = container_of(work, struct gna_request, work);
@@ -111,12 +113,23 @@ static void gna_request_process(struct work_struct *work)
 
 	score_request->drv_perf.pre_processing = ktime_get_ns();
 
+	/* No register access once the PCI device is gone: remove() waits for this section. */
+	if (!drm_dev_enter(&gna_priv->drm, &idx)) {
+		score_request->status = -ENODEV;
+		goto tail;
+	}
+
+	if (gna_priv->broken) {
+		score_request->status = -EIO;
+		goto exit;
+	}
+
 	ret = pm_runtime_get_sync(gna_dev(gna_priv));
 	if (ret < 0 && ret != -EACCES) {
 		dev_warn(gna_dev(gna_priv), "pm_runtime_get_sync() failed: %d\n", ret);
 		score_request->status = -ENODEV;
 		pm_runtime_put_noidle(gna_dev(gna_priv));
-		goto tail;
+		goto exit;
 	}
 
 	/* Set busy flag before kicking off HW. The isr will clear it and wake up us. There is
@@ -150,8 +163,17 @@ static void gna_request_process(struct work_struct *work)
 	gna_request_update_status(score_request);
 
 	ret = gna_abort_hw(gna_priv);
-	if (ret < 0 && score_request->status == 0)
-		score_request->status = ret; // -ETIMEDOUT
+	if (ret < 0) {
+		/*
+		 * The hardware may still be running. Take its access to memory away before
+		 * the buffers are unmapped, and do not use it again until the next probe.
+		 */
+		pci_clear_master(to_pci_dev(gna_dev(gna_priv)));
+		gna_priv->broken = true;
+		dev_err(gna_dev(gna_priv), "hardware did not stop, device disabled\n");
+		if (score_request->status == 0)
+			score_request->status = ret; // -ETIMEDOUT
+	}
 
 	pm_runtime_put(gna_dev(gna_priv));
 
@@ -161,6 +183,8 @@ unmap:
 	for (i = 0, buffer = score_request->buffer_list; i < score_request->buffer_count; i++, buffer++)
 		gna_gem_object_put_pages_sgt(buffer->gem);
 
+exit:
+	drm_dev_exit(idx);
 tail:
 	score_request->drv_perf.completion = ktime_get_ns();
 	score_request->state = DONE;
@@ -429,10 +453,10 @@ int gna_enqueue_request(struct gna_compute_cfg *compute_cfg,
 	list_add_tail(&score_request->node, &gna_priv->request_list);
 	mutex_unlock(&gna_priv->reqlist_lock);
 
+	*request_id = score_request->request_id;
+
 	queue_work(gna_priv->request_wq, &score_request->work);
 	kref_put(&score_request->refcount, gna_request_release);
-
-	*request_id = score_request->request_id;
 
 	return 0;
 

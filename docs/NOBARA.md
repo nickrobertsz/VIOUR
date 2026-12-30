@@ -40,7 +40,9 @@ A change is a folder `patches/ID` with `patch.json`: `kind` (`module`: own sourc
 - The chip is there: PCI `0000:00:08.0`, `8086:9a11`, visible to the system, its registers have an address, in an IOMMU group of its own number (5). No driver is bound, and this kernel has none.
 - The driver never became part of Linux. Intel posted five versions (2021 to 2022). Intel's own kernel tree has an older form up to 6.1. Its library is archived.
 - A community port of version 5 was tested by its author on 7.3.4 with a newer chip (GNA 3.5). It names our chip, but nothing shows that it was run on one.
-- It is in `patches/gna`. Reading it brought five faults, fixed in our copy: buffers stayed mapped after a failed start; a read past the end of a buffer in GMM mode; one program's free could cancel the job of another one; a wrong job counter; a race when an object is made. **Never loaded so far.**
+- It is in `patches/gna`. Reading it brought five faults, fixed in our copy (more after the first review, below): buffers stayed mapped after a failed start; a read past the end of a buffer in GMM mode; one program's free could cancel the job of another one; a wrong job counter; a race when an object is made. **Never loaded so far.**
+- Review 1 by Codex: the fixes are sound as far as reading can tell, verdict "changes required". Fixed since: a chip that does not stop loses its access to memory before buffers are unmapped, and is not used again; removal waits for running work and later work touches no register; a job's number was read after its last reference. Open: a test on hardware that nobody would miss does not exist here, so the first load is the owner's decision.
+- Builds for 7.3.8-201 without compiler warnings about the code (2026-12-30). Not for the eac kernel, whose development files are not installed.
 - Not known yet: whether the chip works here, its speed, its power. Results of the library's software mode will never be reported as GNA.
 
 ## Queue

@@ -151,12 +151,12 @@ def prepare(build=True, on=lambda x: None):
             try: s, why = attempt(p, r, build)
             except (sandbox.Refused, sandbox.Unavailable, KeyError, OSError, ValueError) as e: s, why = 'REFUSED', f'{type(e).__name__}: {e}'
             rows.append({'patch': p['id'], 'title': p.get('title', ''), 'critical': p.get('critical', True), 'kernel': r, 'state': s, 'why': why})
-    rep = {'at': time.time(), 'system': now, 'changed': difference(old['system'], now) if old.get('system') else [], 'audit': audit(), 'patches': rows}
+    rep = {'at': time.time(), 'system': now, 'first': not old, 'changed': difference(old['system'], now) if old.get('system') else [], 'audit': audit(), 'patches': rows}
     OUT.mkdir(parents=True, exist_ok=True); h = OUT/'history'; h.mkdir(exist_ok=True)
     if old: (h/f"{int(old['at'])}.json").write_text(json.dumps(old, indent=1))
     t = OUT/'report.json.new'; t.write_text(json.dumps(rep, indent=1)); t.replace(OUT/'report.json'); events.emit('update.report', changed=len(rep['changed']), problems=sum(x['level'] == 'problem' for x in rep['audit']), patches=len(rows)); return rep
 def show(rep):
-    o = ['Changed since the last look:', *(f"  {x['what']}: {x['old'] or 'new'} -> {x['new'] or 'gone'}" for x in rep['changed'])] if rep['changed'] else ['Nothing has changed since the last look.']
+    o = ['Changed since the last look:', *(f"  {x['what']}: {x['old'] or 'new'} -> {x['new'] or 'gone'}" for x in rep['changed'])] if rep['changed'] else ['First look: nothing to compare with.' if rep.get('first') else 'Nothing has changed since the last look.']
     o += ['', 'Kernels and boot files:', *(f"  {x['level'].upper():<8} {x['kernel']+': ' if x['kernel'] else ''}{x['text']}" for x in sorted(rep['audit'], key=lambda x: ['problem', 'warning', 'unknown', 'ok'].index(x['level'])))]
     o += ['', 'Our changes:', *(f"  {x['state']:<22} {x['patch']} for {x['kernel']}: {x['why'].splitlines()[-1] if x['why'] else ''}" for x in sorted(rep['patches'], key=lambda x: ORDER.index(x['state'])))] if rep['patches'] else ['', 'Our changes: none yet (folder patches/).']
     return '\n'.join(o+['', 'Nothing was installed. Staged files: '+str(OUT/'staged')])

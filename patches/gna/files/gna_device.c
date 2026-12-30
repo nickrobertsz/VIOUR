@@ -145,13 +145,6 @@ static void gna_pm_init(struct device *dev)
 	pm_runtime_put_noidle(dev);
 }
 
-static void gna_pm_fini(struct drm_device *drm, void *data)
-{
-	struct device *dev = data;
-
-	pm_runtime_get_noresume(dev);
-}
-
 static irqreturn_t gna_interrupt(int irq, void *priv)
 {
 	struct gna_device *gna_priv;
@@ -281,9 +274,6 @@ int gna_probe(struct device *parent, struct gna_dev_info *dev_info, void __iomem
 		return err;
 
 	gna_pm_init(parent);
-	err = drmm_add_action(drm_dev, gna_pm_fini, parent);
-	if (err)
-		return err;
 
 	return 0;
 }

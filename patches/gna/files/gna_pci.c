@@ -6,6 +6,8 @@
 #include <linux/device.h>
 #include <linux/module.h>
 #include <linux/pci.h>
+#include <linux/pm_runtime.h>
+#include <linux/workqueue.h>
 
 #include "gna_device.h"
 #include "gna_hw.h"
@@ -154,8 +156,19 @@ static void gna_pci_remove(struct pci_dev *pcidev)
 	 * whose GET_PARAMETER still answered from cached memory while its
 	 * MMIO mapping and IRQ were already gone.
 	 */
-	if (drm_dev)
-		drm_dev_unregister(drm_dev);
+	if (!drm_dev)
+		return;
+
+	/* Waits for a running request; later ones find the device gone and touch no register. */
+	drm_dev_unplug(drm_dev);
+	flush_workqueue(to_gna_device(drm_dev)->request_wq);
+	gna_abort_hw(to_gna_device(drm_dev));
+	pci_clear_master(pcidev);
+
+	/* The counterpart of gna_pm_init(): here, not at the last close of a file, when the device may be unbound long since. */
+	pm_runtime_dont_use_autosuspend(&pcidev->dev);
+	pm_runtime_forbid(&pcidev->dev);
+	pm_runtime_get_noresume(&pcidev->dev);
 }
 
 static struct pci_driver gna_pci_driver = {

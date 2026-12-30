@@ -28,7 +28,7 @@ So the engines are independent of the shader cores and share only a little with 
 
 **Video engines, 2026-12-30** (`experiments/engines/video.py`, results in `results/video.json`: 1080p, a film made by ffmpeg, medians of 3 rounds, every job in VIOUR's slice).
 
-*What is there.* NVIDIA: H.264 and HEVC encoding work, AV1 encoding does not (ffmpeg lists it, the chip refuses). Intel: the installed driver package (`libva-intel-media-driver`) is a build without H.264 and HEVC. The chip can do both: with the complete package from Nobara's own repository (`intel-media-driver` 26.1.5), unpacked into a private folder and used only by the test, they work. Nothing was installed. VP9 and AV1 encoding failed there. Intel's low power encoder works at a fixed quality only; a bit rate needs the HuC firmware, which this kernel does not load (`enable_guc=-1`).
+*What is there.* NVIDIA: H.264 and HEVC encoding work, AV1 encoding does not (ffmpeg lists it, the chip refuses). Intel: the installed driver package (`libva-intel-media-driver`) is a build without H.264 and HEVC. The chip can do both: with the complete package from Nobara's own repository (`intel-media-driver` 26.1.5), unpacked into a private folder and used only by the test, they work. Nothing was installed for the test; later that day the owner had it installed (`dnf install intel-media-driver`). It lies in `dri-nonfree`, which programs try first; the reduced driver stays as the fallback, and `dnf remove intel-media-driver` undoes it. VP9 and AV1 encoding failed there. Intel's low power encoder works at a fixed quality only; a bit rate needs the HuC firmware, which this kernel does not load (`enable_guc=-1`).
 
 | Alone | Frames/s | Processor time per frame |
 |---|---|---|

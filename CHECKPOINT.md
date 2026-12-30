@@ -14,7 +14,7 @@ For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, 
 
 **Done, 2026-12-30, afternoon:** baseline and settings trial (`docs/NOBARA.md`: no change recommended); copy engines and video engines (`docs/HARDWARE.md`); drive check `experiments/drive/doctor.py`; the card tests now really run their asserts (five modules had bugs, repaired); Blender adapter and judge (`docs/APPLICATIONS.md`); GNA driver after five Codex reviews: acceptable for a supervised first load with the owner present. **Loaded on 2026-12-30 at 13:51 with the owner's yes: the chip works**, 1,169 correct jobs (`docs/NOBARA.md`). Loaded until the next restart only. Any change to its files makes the approval void.
 
-**Next, with the owner:** GNA: unloading, sleep of the laptop; a game with scx_lavd and frame times; the internal Intel SSD after the owner's backup (an erase only with a separate yes); whether to install the complete Intel video driver.
+**Next, with the owner:** GNA: unloading, sleep of the laptop; a game with scx_lavd and frame times; the internal Intel SSD after the owner's backup (an erase only with a separate yes). The complete Intel video driver is installed since 2026-12-30.
 
 **Owner, 2026-12-30: speed first, the laptop is on mains power most of the time.** Done after that: GNA modes, cache and energy; placement of background work (`docs/HARDWARE.md`).
 

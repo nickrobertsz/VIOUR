@@ -34,7 +34,7 @@ A change is a folder `patches/ID` with `patch.json`: `kind` (`module`: own sourc
 - The eac kernel has no `gpu_unlock` module and no development files, and its initramfs is less than half as large as the others.
 - Secure Boot is off. 81 GB are free where the kernels are.
 - With administrator rights (read only, same day): the boot entries of the three kernels point to images that exist. The images of 7.2.6-201 and 7.3.8-201 contain `gpu_unlock`; the eac image does not.
-- **The default entry is 7.2.6-201, not the running 7.3.8-201.** A plain restart would start the older kernel unless another entry is chosen. Not changed; the owner decides.
+- Default entry: GRUB is set to `0`, the first entry of its list. Sorted by version that should be the running 7.3.8-201; the order was worked out from the file names, not seen on the screen. (`grubby` names 7.2.6-201, from a saved entry that this setting does not use. An earlier version of this note repeated that and was wrong.)
 - The internal Intel SSD (Windows partitions, none mounted) fails its own health test: wear 216 %. Nothing of ours is written there. The Samsung SSD with Linux and this project passes, wear 0 %.
 
 ## GNA 2.0

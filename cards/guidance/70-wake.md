@@ -1,0 +1,1 @@
+The lambda capture is wrong. `[](&turn)` is not C++. Write `cv.wait(lock, [&] { return turn == 1; });` and `cv.wait(lock, [&] { return turn == 0; });`: captures stand inside the square brackets, and this lambda takes no parameters. The thread itself also needs `[&]`.

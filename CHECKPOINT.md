@@ -16,4 +16,8 @@ For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, 
 
 **Also queued (owner, 2026-12-30):** VIOUR for the operating system, see `docs/NOBARA.md`. No reboot, no loading of drivers, no change to the boot chain before the owner is home and says so.
 
+**Queued after that (owner, 2026-12-30):** the other processing units of the laptop, see `docs/HARDWARE.md`. Started already: the baseline of the unchanged system, `experiments/linux/baseline.py`.
+
+**Comments in the source code** may be funny and rude, but must be right and useful (`docs/HARDWARE.md`).
+
 **Rules:** Only the console that is set up as a worker in `config/workers.json`. No installs, no driver or network changes. The repository is public. Do not touch other projects. Attribution lines in commits.

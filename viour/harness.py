@@ -4,7 +4,7 @@
  - hidden cases (other sizes, other scenes) decide too, and one more case is drawn at random at the moment of the verdict, so that skipped work or stored answers are found
  - the criteria come from the adapter, whose hash is fixed when the judge is set up
 Verdicts: ACCEPTED REJECTED INCONCLUSIVE FAILED TO BUILD FAILED TO EXECUTE UNSUPPORTED"""
-import hashlib, json, os, random, secrets, shlex, shutil, stat, subprocess, time
+import hashlib, json, os, random, secrets, shlex, shutil, stat, statistics, subprocess, time
 from pathlib import Path
 from . import apps, paths, sandbox
 from .pairs import decide, need
@@ -16,6 +16,10 @@ def compilers():
     """A new compiler makes the stored builds worthless."""
     return [subprocess.run([c, '--version'], capture_output=True, text=True).stdout.split('\n')[0] for c in ('gcc', 'g++', 'clang') if shutil.which(c)]
 LARGE = 512 << 20
+SURE = 15        # pairs before a program is called slower
+def doubt(P):
+    """Looks slower? Six pairs of two equal programs all point the same way in one of 64 cases, and there are several cases in a verdict: about 4 % of them would be rejected by chance. So more pairs are taken before that is said."""
+    return decide(P) == 'slower' or statistics.median([c/b for b, c in P]) > 1.10
 def plain(f):
     """An ordinary file of a reasonable size: a pipe would block the judge, a link could point anywhere."""
     try: st = os.lstat(f)
@@ -40,7 +44,7 @@ def draw(r, spec):
     return put(spec['case'])
 class Harness:
     def __init__(s, folder, adapter, facts, seed=1, on=None):
-        s.src = Path(folder).resolve(); s.a = adapter; s.f = facts; s.r = random.Random(seed); s.on = on or (lambda e: None); s.src_hash = apps.tree_hash(s.src); s.criteria = json.dumps([{k: v for k, v in adapter.items() if k != '_file'}, compilers()], sort_keys=True); s.id = hashlib.sha256((s.src_hash+s.criteria+json.dumps([facts['main_gpu'], facts['threads']])).encode()).hexdigest()[:16]
+        s.src = Path(folder).resolve(); s.a = adapter; s.f = facts; s.r = random.Random(seed); s.on = on or (lambda e: None); s.src_hash = apps.tree_hash(s.src); s.criteria = json.dumps([{k: v for k, v in adapter.items() if k != '_file'}, *[sha(Path(adapter['_file']).parent/f) for f in adapter.get('add', {}).values()], compilers()], sort_keys=True); s.id = hashlib.sha256((s.src_hash+s.criteria+json.dumps([facts['main_gpu'], facts['threads']])).encode()).hexdigest()[:16]
         s.dir = paths.STATE/'harness'/adapter['id']/s.id; s.ref = s.dir/'ref'; s.builds = s.dir/'builds'; s.ref.mkdir(parents=True, exist_ok=True); s.builds.mkdir(exist_ok=True); s.default = apps.default(adapter, facts); s.cmp = {}; s.runs = 0; s.dirs = []; shutil.rmtree(s.dir/'runs', ignore_errors=True)
     # ---- building
     def key(s, c): return hashlib.sha256(json.dumps([{k: v for k, v in c['dims'].items() if s.a['dims'][k]['stage'] != 'run'}, c.get('files') or {}], sort_keys=True).encode()).hexdigest()[:16]
@@ -82,6 +86,7 @@ class Harness:
             t = (d/f).read_text()
             if old not in t: return fail(f'the check with other sizes cannot be built: "{old}" is no longer in {f}')
             (d/f).write_text(t.replace(old, new))
+        for f, own in s.a.get('add', {}).items(): (d/f).write_bytes((Path(s.a['_file']).parent/own).read_bytes())      # a program of the adapter, for example the main() of a library; no candidate can change it
         ro = [Path(p).parent for p in [s.f.get('glslang')] if p and not p.startswith('/usr')]+[p for p in [s.f.get('vulkan_headers')] if p and not p.startswith('/usr')]
         for step in s.a['build']:
             r = sandbox.run(s.fill(step, c['dims'], cs), d, 180, 4000, ro=ro)
@@ -108,6 +113,7 @@ class Harness:
         if k in s.cmp: return s.cmp[k]
         h = sha(ref)
         if h == res['hash']: v = {'ok': True, 'identical': True}
+        elif s.a['accept'].get('exact'): v = {'ok': False, 'identical': False}
         else:
             r = sandbox.run([paths.BUILD/'viour-imgcmp', ref, res['out']], res['out'].parent, 60, ro=[paths.BUILD/'viour-imgcmp', ref])
             try: j = json.loads(r.out)
@@ -162,21 +168,23 @@ class Harness:
                 if not q['ok']: return {'verdict': 'REJECTED', 'why': 'the output of a case drawn at random is not right', **ev}
             ps = []
             for kind, i in [(k, i) for k in ('tune', 'hidden') for i in range(len(s.a['cases'][k]))]:
-                P = []
-                for n in range(pairs if kind == 'tune' else 6):
+                P = []; n = -1; end = pairs if kind == 'tune' else 6
+                while (n := n+1) < end:
                     o = [base, c]; f = s.r.random() < .5; v = [s.once(x, i, s.a['cases'][kind]) for x in (o[::-1] if f else o)]
                     if any('error' in x for x in v): return {'verdict': 'FAILED TO EXECUTE', 'why': 'it failed in a repeated run', **ev}
                     if not s.check(v[0 if f else 1], s.ref_of(kind, i))['ok']: return {'verdict': 'REJECTED', 'why': 'the output was wrong in a repeated run', **ev}
                     P.append(tuple(x['ms'] for x in (v[::-1] if f else v)))
                     if until and time.monotonic() > until and n+1 >= 6: break
+                    if n+1 == end < SURE and doubt(P): end = SURE
                 e, lo, hi = bootstrap_ratio(P); ps.append({'case': f'{kind}{i}', 'pairs': [[round(a, 2), round(b, 2)] for a, b in P], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': decide(P, min_gain if kind == 'tune' else 0)})
             if fresh:        # the gain must be there in the cases that were never seen, too
-                P = []
-                for n in range(pairs):
+                P = []; n = -1; end = pairs
+                while (n := n+1) < end:
                     rc, rf = fresh[n % len(fresh)]; o = [base, c]; f = s.r.random() < .5; v = [s.once(x, 0, rc) for x in (o[::-1] if f else o)]
                     if any('error' in x for x in v): return {'verdict': 'FAILED TO EXECUTE', 'why': 'it failed in a repeated run', **ev}
                     if not s.check(v[0 if f else 1], rf)['ok']: return {'verdict': 'REJECTED', 'why': 'the output was wrong in a repeated run', **ev}
                     P.append(tuple(x['ms'] for x in (v[::-1] if f else v)))
+                    if n+1 == end < SURE and doubt(P): end = SURE
                 e, lo, hi = bootstrap_ratio(P); ps.append({'case': 'random', 'pairs': [[round(a, 2), round(b, 2)] for a, b in P], 'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': decide(P, 0)})
                 for _, rf in fresh: rf.unlink(missing_ok=True)
             s.verify_self(); ev['timing'] = ps; t = [p for p in ps if p['case'].startswith('tune')]; h = [p for p in ps if p['case'].startswith('hidden')]

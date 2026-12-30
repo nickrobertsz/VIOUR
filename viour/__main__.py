@@ -19,7 +19,7 @@ def main():
     p = s.add_parser('ui', help='the local interface'); p.add_argument('--port', type=int, default=8790); p.add_argument('--no-browser', action='store_true')
     p = s.add_parser('characterize'); p.add_argument('mode', choices=['quick', 'standard', 'extended']); p.add_argument('--only', nargs='*')
     p = s.add_parser('optimize'); p.add_argument('folder'); p.add_argument('--budget', type=int, default=120); p.add_argument('--refs', nargs='*', default=[]); p.add_argument('--worker'); p.add_argument('--no-profile', action='store_true'); p.add_argument('--patches', action='store_true')
-    p = s.add_parser('fiveway'); p.add_argument('folder'); p.add_argument('--budget', type=int, default=60); p.add_argument('--rounds', type=int, default=5); p.add_argument('--refs', nargs='*', default=[]); p.add_argument('--worker')
+    p = s.add_parser('fiveway'); p.add_argument('folder'); p.add_argument('--budget', type=int, default=60); p.add_argument('--rounds', type=int, default=5); p.add_argument('--ways', default='BCDE', help='S simple search, B search, F with cache sizes, C with profile, D with references, E with both'); p.add_argument('--refs', nargs='*', default=[]); p.add_argument('--worker')
     p = s.add_parser('continue', help='go on with an interrupted job'); p.add_argument('id')
     p = s.add_parser('cancel'); p.add_argument('id', nargs='?')
     p = s.add_parser('jobs')
@@ -39,7 +39,7 @@ def main():
         from . import jobs; full = lambda p: str(paths.Path(p).expanduser().resolve())
         if a.c == 'continue': i = jobs.resume(a.id)
         elif a.c == 'characterize': i = jobs.start({'type': 'characterize', 'mode': a.mode, 'only': a.only})
-        else: i = jobs.start({'type': a.c, 'folder': full(a.folder), 'budget': a.budget, 'refs': [full(r) for r in a.refs], 'worker': a.worker, **({'profile': not a.no_profile, 'patches': a.patches} if a.c == 'optimize' else {'rounds': a.rounds})})
+        else: i = jobs.start({'type': a.c, 'folder': full(a.folder), 'budget': a.budget, 'refs': [full(r) for r in a.refs], 'worker': a.worker, **({'profile': not a.no_profile, 'patches': a.patches} if a.c == 'optimize' else {'rounds': a.rounds, 'ways': a.ways})})
         print('job', i, '(it goes on when this window is closed; `viour cancel` ends it)'); n = 0
         while True:
             j = jobs.info(i); r = jobs.rows(i, 100000)

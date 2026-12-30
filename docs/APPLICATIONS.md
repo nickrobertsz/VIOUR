@@ -2,7 +2,7 @@
 
 VIOUR optimises a program when it has an *adapter* for it: a JSON file in `viour/adapters/` or, for your own ones, in `config/adapters/`. For any other folder it reports what it finds there (languages, interfaces, build systems, programs without source) and changes nothing.
 
-Included: `c-ray` (processor, C) and `vk-mandelbrot` (Vulkan compute, C++). Their source is not part of this repository; `source_url` in the adapter says where it is.
+Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is.
 
 ## An adapter
 
@@ -13,7 +13,11 @@ Included: `c-ray` (processor, C) and `vk-mandelbrot` (Vulkan compute, C++). Thei
 | `build`, `run` | commands as lists; `{NAME}` is replaced by a setting or by a value of the case |
 | `dims` | the settings: allowed values, whether they need a new build, and a sentence about each. `$cores` and `$threads` are those of the machine |
 | `default` | the settings of the original program |
-| `output`, `output_type`, `accept` | the result to compare and how different it may be |
+| `output`, `output_type`, `accept` | the result to compare and how different it may be; `{"exact": true}` means byte for byte |
+| `add` | files of the adapter that are put into the build, for example a `main()` for a library; no candidate can change them |
+| `ideas` | concrete source changes for a worker, one task each |
+| `ordered`, `fit` (in a setting) | the values have an order; how many bytes a step needs and which cache they should fit |
+| `numbers` | numbers that follow from a setting, for example the tile of a kernel |
 | `cases` | `tune` is used by the search; `hidden` only by the judge |
 | `random` | a case with numbers that are drawn at the moment of the verdict |
 

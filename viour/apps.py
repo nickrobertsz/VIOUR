@@ -49,7 +49,7 @@ def facts(hw):
     """The values behind $names in adapters; from the discovered hardware."""
     from . import discover
     lib = next((p for d in ('/usr/lib64', '/usr/lib/x86_64-linux-gnu', '/usr/lib/aarch64-linux-gnu', '/usr/lib') for n in ('libvulkan.so', 'libvulkan.so.1') if (p := Path(d, n)).exists()), None); inc = next((p for p in (Path('/usr/include'), paths.ROOT/'third_party/Vulkan-Headers/include') if (p/'vulkan/vulkan.h').exists()), None)
-    return {'threads': hw['cpu']['threads'], 'cores': hw['cpu']['cores'], 'gpus': [f"{g['vendor']:#06x}:{g['device']:#06x}" for g in discover.real_gpus(hw)], 'gpu_names': {f"{g['vendor']:#06x}:{g['device']:#06x}": g['name'] for g in discover.real_gpus(hw)}, 'main_gpu': (lambda g: g and f"{g['vendor']:#06x}:{g['device']:#06x}")(discover.main_gpu(hw)), 'glslang': tool(['glslang', 'glslangValidator'], [paths.ROOT/'third_party/glslang/build/StandAlone/glslang']), 'vulkan_loader': lib and str(lib), 'vulkan_headers': inc and str(inc)}
+    return {'threads': hw['cpu']['threads'], 'cores': hw['cpu']['cores'], 'caches': hw['cpu'].get('caches', {}), 'gpus': [f"{g['vendor']:#06x}:{g['device']:#06x}" for g in discover.real_gpus(hw)], 'gpu_names': {f"{g['vendor']:#06x}:{g['device']:#06x}": g['name'] for g in discover.real_gpus(hw)}, 'main_gpu': (lambda g: g and f"{g['vendor']:#06x}:{g['device']:#06x}")(discover.main_gpu(hw)), 'glslang': tool(['glslang', 'glslangValidator'], [paths.ROOT/'third_party/glslang/build/StandAlone/glslang']), 'vulkan_loader': lib and str(lib), 'vulkan_headers': inc and str(inc)}
 def expand(v, f):
     """'$threads*2' -> ['32']; '$gpus' -> one value for each chip."""
     if v == '$gpus': return list(f['gpus'])

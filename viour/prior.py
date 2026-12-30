@@ -1,6 +1,13 @@
-"""What the machine profile suggests for a program. Only where to look first: every suggestion is measured like any other candidate."""
+"""What the machine suggests for a program: cache sizes, which can be read for free, and the measured profile. Only where to look first: every suggestion is measured like any other candidate."""
+from . import apps
+from .fit import fit
+def blocks(app, sp, facts, now):
+    """Block sizes that fit into the caches, for the settings that the adapter describes with "fit". now: the present settings."""
+    rules = [{'name': k, 'values': sp[k], **d['fit']} for k, d in app['dims'].items() if d.get('fit')]
+    return fit(rules, now, app.get('numbers', {}), facts.get('caches', {}))
 def suggest(app, sp, prof, facts):
-    out = []; s = {k: v for k, v in prof.get('sections', {}).items() if k not in (prof.get('stale') or {})}; c = s.get('cpu', {}); g = s.get('gpu', {}); add = lambda k, v, why: k in sp and str(v) in sp[k] and out.append({'setting': k, 'value': str(v), 'why': why}); dims = app['dims']
+    out = []; prof = prof or {}; s = {k: v for k, v in prof.get('sections', {}).items() if k not in (prof.get('stale') or {})}; c = s.get('cpu', {}); g = s.get('gpu', {}); add = lambda k, v, why: k in sp and str(v) in sp[k] and out.append({'setting': k, 'value': str(v), 'why': why}); dims = app['dims']
+    for x in blocks(app, sp, facts, apps.default(app, facts)): add(x['setting'], x['value'], f"{x['bytes']//1024} KB fit into the {x['level']} cache")
     if c:
         if c.get('best_simd') in ('avx2', 'avx512') and c.get('simd_gflops', {}).get('scalar'): add('MARCH', '-march=native', f"{c['best_simd']} is {c['simd_gflops'][c['best_simd']]/c['simd_gflops']['scalar']:.1f} times as fast as scalar code here")
         sch = c.get('scheduling', {}).get('clustered', {}); T = facts['threads']; r = sch.get('static_over_best') or 1

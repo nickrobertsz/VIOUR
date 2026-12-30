@@ -44,13 +44,14 @@ VIOUR can only optimise a program if it can tell a right result from a wrong one
 
 ## Tests
 
-`python3 tests/test_cards.py` checks the 26 parts written from task cards. `test_supervision.py`, `test_ledger.py`, `test_continuation.py`, `test_engineer.py`, `test_harness_clock.py` and `test_harness.py` (needs c-ray) in the same folder check the rest.
+`python3 tests/test_cards.py` checks the 28 parts written from task cards. `test_supervision.py`, `test_ledger.py`, `test_continuation.py`, `test_engineer.py`, `test_search.py`, `test_harness_clock.py` and `test_harness.py` (needs c-ray) in the same folder check the rest.
 
 ## Documents
 
 - [How it measures, and what went wrong first](docs/MEASURING.md)
 - [Applications, adapters and the judge](docs/APPLICATIONS.md)
 - [Report of Campaign 01](docs/REPORT-C01.md)
+- [Campaign 02, working notes](docs/CAMPAIGN-02.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Supervision and emergency stop](docs/SUPERVISION.md)
 - [Several agents and one shared context: measurements](docs/SHARED-CONTEXT-RESULTS.md)

@@ -64,6 +64,9 @@ def check(c, code):
 def accept(c, code, worker):
     t = paths.ROOT/c.target; t.parent.mkdir(parents=True, exist_ok=True); t.write_text(code)
     with LOCK: subprocess.run(['git', '-C', str(paths.ROOT), 'add', c.target], check=True); subprocess.run(['git', '-C', str(paths.ROOT), 'commit', '-q', f'--author=Dory ({worker}) <dory@nicklabs.local>', '-m', f'{c.id}: {c.target} by Dory on {worker}', '--', c.target], check=False)
+def spoken_of(c):
+    """The number of the answer that the hint speaks about: the last one before the hint was written that got as far as the compiler or the test. 0: none."""
+    g = (GUIDE/f'{c.id}.md').stat().st_mtime; n = [int(f.stem[6:]) for f in c.dir.glob('result*.txt') if f.stat().st_mtime <= g and f.read_text().split('\n')[0] in ('test', 'compile', 'timeout')]; return max(n, default=0)
 def work(c, w):
     """Up to TRIES attempts. Repairs see the exact error; the same failure twice raises the temperature; guidance of the supervisor is read when there is any."""
     guide = (GUIDE/f'{c.id}.md').read_text() if (GUIDE/f'{c.id}.md').exists() else ''
@@ -74,6 +77,8 @@ def work(c, w):
     if old.exists():        # opened again after a review: repair what is there instead of starting from nothing
         v, why = check(c, old.read_text())
         if v != 'pass': msgs = base+[{'role': 'assistant', 'content': f'```\n{old.read_text()}\n```'}, {'role': 'user', 'content': 'A review found that this version is not right yet.\n'+why+'\n\nFind the cause, fix it, and return the complete corrected file.'}]
+    elif guide and (n := spoken_of(c)) and (code := code_of((c.dir/f'answer{n}.md').read_text(), c.lang, True)):        # the hint speaks about her last version: without it she starts from nothing and loses what was right
+        why = (c.dir/f'result{n}.txt').read_text().partition('\n')[2]; msgs = base+[{'role': 'assistant', 'content': f'```\n{code}\n```'}, {'role': 'user', 'content': f'{why}\n\nWhat to change:\n{guide}\n\nChange only that and return the complete corrected file.'}]
     for i in range(1, TRIES+1):
         if sandbox.STOP.exists(): c.save(status='open'); return 'stopped'
         t = time.time(); room = w.context-len(json.dumps(msgs))//3-200

@@ -8,6 +8,9 @@ def cpp(err):
         if n in WHERE: out.append(f'Add this line below #pragma once: #include <{WHERE[n]}>   (std::{n} needs it)')
     if 'narrowing conversion' in err: out.append('Use static_cast for the narrowing conversion that the compiler names.')
     if 'comparison of integer expressions of different signedness' in err: out.append('Give both sides of the comparison the same type (size_t for sizes).')
+    for a, b, tail in re.findall(r"error:[^\n]*?(?:to type|assigning to|initializing) [‘']([\w ]+)[’'] (?:from type|from|with an expression of (?:incompatible )?type) [‘']([\w ]+?) ?\*[’']([^\n]*(?:\n[^\n]*)?)", err):
+        if a.strip() != b.strip(): continue
+        m = re.search(r'\|\s*(.+?[^=!<>])=\s*([^=].*);', tail); out.append('The right side is an address, not a number.'+(f' Write this line exactly so: {m[1].strip()} = *( {m[2].strip()} );' if m else ' To read the number at that address write *( ... ) around the whole address.'))
     if 'unused parameter' in err or 'unused variable' in err: out.append('Remove the unused name (or leave the parameter without a name).')
     return list(dict.fromkeys(out))
 def python(err):

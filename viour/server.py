@@ -40,7 +40,7 @@ def launch(i, which):
     from . import harness
     d = folder_of(i); r = json.loads((d/'result.json').read_text()); a = next(x for x in apps.adapters() if x['id'] == r['app']); f = apps.facts(hardware()); h = harness.Harness(r['original'], a, f); c = json.loads((d/'candidate.json').read_text()) if which == 'optimized' else {'dims': dict(h.default)}; x = h.once(c)
     if 'error' in x: raise RuntimeError(x['error'])
-    o = d/f"shown-{which}{Path(a['output']).suffix}"; o.unlink(missing_ok=True); shutil.copy(x['out'], o); return {'ms': x['ms'], 'cpu_ms': x['cpu_ms'], 'rss_mb': x['rss_mb'], 'file': o.name}
+    o = d/f"shown-{which}{Path(a['output']).suffix}"; o.unlink(missing_ok=True); shutil.copy(x['out'], o); return {'ms': x['ms'], 'cpu_ms': x['cpu_ms'], 'rss_mb': x['rss_mb'], 'file': o.name, 'image': a.get('output_type') == 'image'}
 def restore(i):
     """The original was never changed; restoring means checking that and taking the optimised copy away."""
     d = folder_of(i); r = json.loads((d/'result.json').read_text()); same = apps.tree_hash(r['original']) == r['src_hash']; shutil.rmtree(d/'optimized', ignore_errors=True); events.emit('restore', app=r['app'], original_untouched=same); return {'original': r['original'], 'original_untouched': same}

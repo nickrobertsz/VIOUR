@@ -6,6 +6,6 @@ For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, 
 
 **Done:** all stages; see the report. c-ray ×0.70, vk-mandelbrot ×0.87, five-way done, browser and emergency stop tested.
 
-**Next:** the experiment `./viour.sh fiveway apps/src/blislab-step3 --ways SBFC --budget 120 --rounds 5`: more than an hour on one core, so not by day without the user's word. Then the slow shaders, then issues on GitHub. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
+**Next:** the experiment SBFC is done: a profile adds nothing for BLISlab, the order of the search mattered (see the notes). Now the real check `./viour.sh fiveway apps/src/blislab-step3 --ways SB --budget 120 --rounds 5` (30 minutes; the user allows tests by day), then Blender (`third_party/blender-download`, `viour/adapters/files/blender_scenes.py`, not yet run). Then the slow shaders, then issues on GitHub. `experiments/fiveway/refs/turbo-tracer.md` holds a planted instruction on purpose: it is test data.
 
 **Rules:** Only the console that is set up as a worker in `config/workers.json`. No installs, no driver or network changes. The repository is private. Do not touch other projects. Attribution lines in commits.

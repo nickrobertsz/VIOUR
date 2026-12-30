@@ -26,4 +26,7 @@ class T(unittest.TestCase):
         x, r, _ = s.go(facts_first=True); s.assertIn('KC=768', r['suggested'][0]); s.assertEqual(x.why[(('KC', '768'),)][0], 'cache sizes'); s.assertEqual(s.go(facts_first=False)[1]['suggested'], [])
     def test_simple_search_takes_no_steps(s): _, r, d = s.go(refine=False, facts_first=False); s.assertEqual(r['steps'], []); s.assertEqual(d['KERNEL'], 'asm-12x4')
     def test_wrong_candidates_are_never_kept(s): x, r, _ = s.go(facts_first=False); s.assertTrue(x.tried); s.assertNotIn('4x12', r['best_name'])
+    def test_a_suggestion_does_not_reshuffle_the_others(s):
+        order = lambda **k: [optimize.name(c) for c in optimize.Search('/nowhere', A, F, 60, seed=117, **k).pool()[1]]; a, b, c = order(facts_first=False), order(facts_first=True), order(facts_first=True, plain=True)
+        s.assertLess(len(c), len(a)); s.assertEqual([x for x in a if x in b], b); s.assertEqual([x for x in b if x in c], c); s.assertNotEqual(a, [optimize.name(x) for x in optimize.Search('/nowhere', A, F, 60, seed=217, facts_first=False).pool()[1]])
 unittest.main()

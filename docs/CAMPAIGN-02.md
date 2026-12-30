@@ -36,11 +36,46 @@ With the first change and a 12x4 tile the plain C kernel reaches ×0.064 (ACCEPT
 
 **What a small model needs to hear.** "Expected this, got that" and even "write \*( ... ) around the address" brought the same line again. What helped was the finished line, her own last version together with the hint, and a task without two readings.
 
+## Does a profile pay? Not here
+
+Real run on 2026-12-30: `blislab-1core`, four ways, 120 s each, 5 rounds, 60 minutes. Every one of the 20 results was accepted by the judge. A kernel is a "top kernel" when the program needs 140 ms or less (untouched: 1928 ms).
+
+| Way | Time against the original | Rounds that found a top kernel |
+|---|---|---|
+| S simple search | ×0.069 (0.065 to 0.174) | 3 of 5 |
+| B search | ×0.068 (0.066 to 0.174) | 3 of 5 |
+| F with cache sizes | ×0.116 (0.066 to 0.173) | 2 of 5 |
+| C with profile | ×0.066 (0.064 to 0.069) | 5 of 5 |
+
+C looks best, but all direct comparisons between the ways are inconclusive (C against B: ×0.95, 0.40 to 1.04), and a look inside takes the credit away from the profile:
+
+- **The comparison was not fair.** A suggestion changed the random order of all other candidates. S and B tried the kernels in the same order in every round, C in another one.
+- **The profile (595 s) said only one thing that the cache sizes did not: use `-march=native`.** Anybody can try that without measuring. It never pointed to a kernel, and the kernel is nearly the whole gain.
+
+Both were checked in a replay: the real search on a virtual clock, with the times measured in the experiment (1,000 searches for each way; the times of two kernels without `-march=native` are assumed). `N` is new: cache sizes and the plain rule, nothing measured.
+
+| Way | Top kernel found, fair order | Top kernel found, sizes last |
+|---|---|---|
+| S | 78.3 % | 78.3 % (unchanged) |
+| B | 81.2 % | 99.9 % |
+| F | 69.6 % | 99.9 % |
+| N | 81.4 % | 99.6 % |
+| C | 81.4 % | 99.6 % |
+
+- N and C ended with the same result in 1,000 of 1,000 searches: for this program the measured profile adds nothing.
+- With a rate of 81 %, five hits in five rounds happen by chance about once in three times.
+- Cache sizes first made the search worse: it spent its time on block sizes while the kernel was still slow.
+- What helps is the order. Settings without an order (kernel, compiler, flags) come first, sizes last; the steps around the best settings look at the sizes again.
+
+The replay uses the times of the same program that led to the change. A real run of S and B with the new order is the next check, other programs after that.
+
 ## Changes to VIOUR
 
 - Search: every clear improvement becomes the basis for the remaining tests. In one run each with 240 s, 6 instead of 25 candidates stayed untested. After joining it takes steps around the best settings, one or two at a time.
 - Cache sizes, which can be read for free, suggest block sizes. They are kept apart from the measured profile, so that the value of each can be measured.
-- `fiveway --ways`: `S` simple search as in Campaign 01, `B` search, `F` with cache sizes, `C` with cache sizes and profile, `D` with references, `E` with everything.
+- Each candidate has its own place in the random order of a seed, so suggestions no longer reshuffle the others.
+- Settings without an order are tried first, sizes last.
+- `fiveway --ways`: `S` simple search as in Campaign 01, `B` search, `F` with cache sizes, `N` with cache sizes and plain rules, `C` with cache sizes and profile, `D` with references, `E` with everything.
 - Source changes of a worker run once before they count. Crashes and wrong results go back to the worker.
 - A blocked task that gets a hint continues from the version the hint speaks about.
 - The experiment with several ways crashed in its final comparison when two judges used the same folder number. Found in a small trial, fixed.
@@ -48,6 +83,7 @@ With the first change and a 12x4 tile the plain C kernel reaches ×0.064 (ACCEPT
 
 ## Open
 
-- The experiment with S, B, F and C (5 rounds). It keeps one core busy for more than an hour and has not been run.
+- The real check of the new order (S and B, 5 rounds).
+- Blender as the next program.
 - The slow shaders. Not started.
 - A second machine.

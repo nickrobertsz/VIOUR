@@ -9,8 +9,8 @@ from .neighbours import moves
 from .pairs import decide, look
 class Cancelled(RuntimeError): pass
 class Search:
-    def __init__(s, folder, app, facts, budget_s, led=None, profile=None, refs=(), worker=None, patches=False, seed=1, on=None, label='', spent=0.0, tag=None, facts_first=True, refine=True):
-        s.app = app; s.facts_first = facts_first or bool(profile); s.refine = refine; s.f = facts; s.t0 = time.monotonic()-spent; s.end = s.t0+budget_s; s.budget = budget_s; s.led = led; s.profile = profile; s.refs = list(refs); s.worker = worker; s.patches = patches; s.r = random.Random(seed); s.label = label; s.on = on or (lambda e: None); s.cancel = False; s.h = Harness(folder, app, facts, seed); s.base = {'dims': dict(s.h.default)}; s.tried = {}; s.samples = {}; s.why = {}; s.folder = folder; s.best_at = []; s.tag = tag or time.strftime('%Y%m%d-%H%M%S'); s.files = {}; s.proof = {}; s.ck = paths.STATE/'results'/app['id']/s.tag/'checkpoint.json'; s.resumed = 0
+    def __init__(s, folder, app, facts, budget_s, led=None, profile=None, refs=(), worker=None, patches=False, seed=1, on=None, label='', spent=0.0, tag=None, facts_first=True, refine=True, plain=False):
+        s.app = app; s.facts_first = facts_first or bool(profile); s.plain = plain; s.seed = seed; s.refine = refine; s.f = facts; s.t0 = time.monotonic()-spent; s.end = s.t0+budget_s; s.budget = budget_s; s.led = led; s.profile = profile; s.refs = list(refs); s.worker = worker; s.patches = patches; s.r = random.Random(seed); s.label = label; s.on = on or (lambda e: None); s.cancel = False; s.h = Harness(folder, app, facts, seed); s.base = {'dims': dict(s.h.default)}; s.tried = {}; s.samples = {}; s.why = {}; s.folder = folder; s.best_at = []; s.tag = tag or time.strftime('%Y%m%d-%H%M%S'); s.files = {}; s.proof = {}; s.ck = paths.STATE/'results'/app['id']/s.tag/'checkpoint.json'; s.resumed = 0
         if s.ck.exists():        # an interrupted search goes on: what is measured stays measured, the time used counts
             j = json.loads(s.ck.read_text())
             if j['src'] == s.h.src_hash and j['budget'] == budget_s: s.samples = j['samples']; s.tried = j['tried']; s.files = j['files']; s.best_at = [tuple(x) for x in j['best_at']]; s.t0 -= j['used']; s.end = s.t0+s.budget; s.resumed = sum(map(len, s.samples.values())); events.emit('search.resumed', app=app['id'], samples=s.resumed, used=round(j['used'], 1))
@@ -56,7 +56,7 @@ class Search:
         sp = apps.space(s.app, s.f); singles = [((k, v),) for k, vs in sp.items() for v in vs if v != s.base['dims'][k]]; first = []; sug = []
         if s.facts_first:        # the cache sizes cost nothing; the profile had to be measured
             from .prior import suggest
-            for x in suggest(s.app, sp, s.profile, s.f): sug.append((x, 'profile and cache sizes' if s.profile else 'cache sizes'))
+            for x in suggest(s.app, sp, s.profile, s.f, s.plain): sug.append((x, 'profile and cache sizes' if s.profile else 'cache sizes and plain rules' if s.plain else 'cache sizes'))
         for r in s.refs:
             for x in r['analysis']['suggestions']: sug.append((x, 'reference '+r['name']))
         seen = {}
@@ -67,7 +67,8 @@ class Search:
             if c not in first: first.append(c)
         allof = tuple(sorted(c[0] for c in seen.values()))
         if len(allof) > 1: first.insert(0, allof); s.why[allof] = ('suggestions together', '')
-        rest = [c for c in singles if c not in first]; s.r.shuffle(rest); s.suggested = [name(c) for c in first]; return first, rest
+        rest = sorted((c for c in singles if c not in first), key=lambda c: random.Random(f'{s.seed} {name(c)}').random());        # each change has its own place for a seed: a suggestion must not reshuffle the others, or ways are compared by luck
+        s.suggested = [name(c) for c in first]; return first, rest
     def run(s):
         s.on({'step': 'reference outputs of the original'}); s.h.prepare(); s.on({'step': 'baseline'})
         for _ in range(3-len(s.samples.get(name(()), []))): s.time_of(())
@@ -76,7 +77,8 @@ class Search:
         elif s.patches and s.worker: s.on({'step': 'source changes by '+s.worker.name}); engineer.patches(s, share=.4); rest = [(('PATCH', p),) for p in s.files]+rest
         s.on({'step': 'single changes', 'candidates': len(first)+len(rest)}); t1 = s.left()*.45; stop = time.monotonic()+t1; alive = []
         best = ()
-        if s.refine: best, alive = s.climb(first+rest, stop)
+        if s.refine:        # sizes come last: they hardly matter while something else is slow, and the steps around the best look at them again
+            size = lambda c: all(s.app['dims'].get(k, {}).get('ordered') for k, _ in c); best, alive = s.climb(sorted(first+rest, key=size), stop)
         else:
             for c in first+rest:
                 if time.monotonic() > stop and alive: break

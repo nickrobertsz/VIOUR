@@ -1,0 +1,10 @@
+{
+ "title": "Driver for Intel's Gaussian & Neural Accelerator (GNA), not part of the Linux kernel",
+ "kind": "module",
+ "critical": true,
+ "author": "Claude",
+ "origin": "https://github.com/Ravino/gna (folder driver, commit c806c3fac94a44c833cd2461b95066e7ae3cac94), itself Intel's patch series v5 of 2022; fixes by Claude",
+ "license": "GPL-2.0-only",
+ "pci": ["8086:9a11", "8086:4e11", "8086:4c11"],
+ "kernels": ["7.3", "7.4"]
+}

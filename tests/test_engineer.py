@@ -42,4 +42,6 @@ class T(unittest.TestCase):
     def test_hint_writes_the_line(s):
         for q in ('‘’', "''"): s.assertIn('x[ i ] = *( p + i );', hints.cpp(f"a.c:1:2: error: incompatible types when assigning to type {q[0]}double{q[1]} from type {q[0]}double *{q[1]}\n    1 |   x[ i ] = p + i;\n")[0])
         s.assertEqual(hints.cpp("error: assigning to 'int' from 'double *'\n 1 | x = p;"), [])
+    def test_hint_for_a_forgotten_call(s):
+        e = 'blur.cu(43): error: identifier "blur" is undefined\n          blur<<<grid, block>>>(a, b);\n          ^\n'; s.assertIn('Line 43 of blur.cu still uses `blur`', hints.cpp(e)[0]); s.assertEqual(hints.cpp('all is well'), [])
 unittest.main()

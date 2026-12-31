@@ -1,1 +1,1 @@
-{"_help": "Copy to local.json. gpu_locks: files that other GPU jobs of this machine lock (flock) while they work; VIOUR waits for them before measuring.", "gpu_locks": []}
+{"_help": "Copy to local.json. gpu_locks: files that other GPU jobs of this machine lock (flock) while they work; VIOUR waits for them before measuring. nvcc: path of the CUDA compiler when it is neither in PATH nor in CUDA_HOME.", "nvcc": null, "gpu_locks": []}

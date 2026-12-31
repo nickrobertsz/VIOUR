@@ -91,6 +91,7 @@ class Harness:
             (d/f).write_text(t.replace(old, new))
         for f, own in s.a.get('add', {}).items(): (d/f).write_bytes((Path(s.a['_file']).parent/own).read_bytes())      # a program of the adapter, for example the main() of a library; no candidate can change it
         ro = [Path(p).parent for p in [s.f.get('glslang')] if p and not p.startswith('/usr')]+[p for p in [s.f.get('vulkan_headers')] if p and not p.startswith('/usr')]
+        if any('$nvcc' in step for step in s.a['build']) and (n := s.f.get('nvcc')) and not n.startswith('/usr/'): ro.append(Path(n).resolve().parents[1])       # nvcc is a whole family: it wants its headers, libraries and cousins next to it
         for step in s.a['build']:
             r = sandbox.run(s.fill(step, c['dims'], cs), d, 180, 4000, ro=ro)
             if not r.ok: return fail((r.err or r.out)[:3000] or ('the build took too long' if r.timed_out else 'a build step failed without a message'))

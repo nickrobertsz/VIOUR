@@ -1,0 +1,193 @@
+{
+ "id": "cuda-blur",
+ "name": "Box blur (CUDA example of VIOUR)",
+ "language": "CUDA C++",
+ "source_url": "examples/cuda in this repository",
+ "license": "MIT",
+ "kind": "GPU compute",
+ "match": {
+  "files": [
+   "blur.cu"
+  ],
+  "contains": {
+   "blur.cu": "VIOUR example: box blur"
+  }
+ },
+ "sources": [
+  "blur.cu"
+ ],
+ "ideas": [
+  {
+   "id": "rows and columns",
+   "file": "blur.cu",
+   "change": "Split the window into rows and columns. This needs exactly THREE edit blocks, in this order.\n\nBlock 1. The OLD part is only this line:\n        blur<<<grid, block>>>(a, b, w, h, r);\nReplace it by these two lines:\n        rows<<<grid, block>>>(a, tmp, w, h, r);\n        columns<<<grid, block>>>(tmp, b, w, h, r);\n\nBlock 2. The OLD part is only this line:\n    CHECK(cudaMalloc(&b, n * sizeof(uint16_t)));\nKeep it and add after it:\n    uint32_t *tmp; CHECK(cudaMalloc(&tmp, n * sizeof(uint32_t)));\n\nBlock 3. The OLD part is only this line:\nint main(int argc, char **argv) {\nPut two new kernels before it and keep the line. The kernel blur stays in the file, unused. Both new kernels compute x and y and return outside of the picture in the same way as blur does.\n- `__global__ void rows(const uint16_t *in, uint32_t *tmp, int w, int h, int r)`: one loop over dx from -r to r adds `in[(size_t)y * w + min(max(x + dx, 0), w - 1)]` to a `uint32_t sum = 0;`. Then `tmp[(size_t)y * w + x] = sum;`.\n- `__global__ void columns(const uint32_t *tmp, uint16_t *out, int w, int h, int r)`: one loop over dy from -r to r adds `tmp[(size_t)min(max(y + dy, 0), h - 1) * w + x]` to a `uint32_t sum = 0;`. Then `out[(size_t)y * w + x] = sum / ((2 * r + 1) * (2 * r + 1));`."
+  },
+  {
+   "id": "row address once",
+   "file": "blur.cu",
+   "change": "In the kernel blur: compute the row only once for each dy. Directly inside the loop over dy, before the loop over dx, write `const uint16_t *row = in + (size_t)min(max(y + dy, 0), h - 1) * w;`. In the loop over dx add `row[min(max(x + dx, 0), w - 1)]` to sum and remove sx and sy. The loop over dy needs braces."
+  },
+  {
+   "id": "no clamping inside",
+   "file": "blur.cu",
+   "change": "In the kernel blur: pixels whose whole window lies inside the picture need no min and max. Before the existing loops write `bool inside = x >= r && y >= r && x + r < w && y + r < h;`. If inside is true, use two plain loops over dy and dx with `sum += in[(size_t)(y + dy) * w + (x + dx)];`. Otherwise use the existing loops."
+  }
+ ],
+ "build": [
+  [
+   "$nvcc",
+   "-std=c++17",
+   "{O}",
+   "{UNROLL}",
+   "-DBW={BW}",
+   "-DBH={BH}",
+   "-o",
+   "app",
+   "blur.cu"
+  ]
+ ],
+ "run": [
+  "./app",
+  "{w}",
+  "{h}",
+  "{r}",
+  "{passes}",
+  "{seed}",
+  "out.bin"
+ ],
+ "output": "out.bin",
+ "output_type": "numbers",
+ "gpu": true,
+ "accept": {
+  "exact": true
+ },
+ "cases": {
+  "tune": [
+   {
+    "w": "1920",
+    "h": "1080",
+    "r": "10",
+    "passes": "200",
+    "seed": "1"
+   }
+  ],
+  "hidden": [
+   {
+    "w": "1283",
+    "h": "1281",
+    "r": "20",
+    "passes": "80",
+    "seed": "2"
+   },
+   {
+    "w": "2560",
+    "h": "1440",
+    "r": "5",
+    "passes": "300",
+    "seed": "3"
+   }
+  ]
+ },
+ "random": {
+  "vars": {
+   "w": [
+    900,
+    2600,
+    1
+   ],
+   "h": [
+    700,
+    1500,
+    1
+   ],
+   "r": [
+    6,
+    16,
+    1
+   ],
+   "p": [
+    120,
+    200,
+    1
+   ],
+   "s": [
+    10,
+    1000000,
+    1
+   ]
+  },
+  "case": {
+   "w": "<w>",
+   "h": "<h>",
+   "r": "<r>",
+   "passes": "<p>",
+   "seed": "<s>"
+  }
+ },
+ "default": {
+  "O": "-O3",
+  "UNROLL": "",
+  "BW": "8",
+  "BH": "8"
+ },
+ "dims": {
+  "O": {
+   "stage": "build",
+   "values": [
+    "-O1",
+    "-O3"
+   ],
+   "about": "optimisation level",
+   "topics": [
+    "compiler"
+   ]
+  },
+  "UNROLL": {
+   "stage": "build",
+   "values": [
+    "",
+    "-Xptxas -O1",
+    "-Xptxas --maxrregcount=24"
+   ],
+   "about": "options of the assembler of the graphics chip: less optimisation, or fewer registers so that more threads fit",
+   "topics": [
+    "compiler",
+    "gpu",
+    "registers"
+   ]
+  },
+  "BW": {
+   "stage": "build",
+   "values": [
+    "8",
+    "16",
+    "32",
+    "64",
+    "128",
+    "256"
+   ],
+   "about": "width of a block of threads",
+   "topics": [
+    "gpu",
+    "workgroup"
+   ],
+   "ordered": true
+  },
+  "BH": {
+   "stage": "build",
+   "values": [
+    "1",
+    "2",
+    "4",
+    "8",
+    "16"
+   ],
+   "about": "height of a block of threads; width times height may be at most 1024",
+   "topics": [
+    "gpu",
+    "workgroup"
+   ],
+   "ordered": true
+  }
+ }
+}

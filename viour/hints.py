@@ -11,6 +11,8 @@ def cpp(err):
     for a, b, tail in re.findall(r"error:[^\n]*?(?:to type|assigning to|initializing) [‘']([\w ]+)[’'] (?:from type|from|with an expression of (?:incompatible )?type) [‘']([\w ]+?) ?\*[’']([^\n]*(?:\n[^\n]*)?)", err):
         if a.strip() != b.strip(): continue
         m = re.search(r'\|\s*(.+?[^=!<>])=\s*([^=].*);', tail); out.append('The right side is an address, not a number.'+(f' Write this line exactly so: {m[1].strip()} = *( {m[2].strip()} );' if m else ' To read the number at that address write *( ... ) around the whole address.'))
+    # nvcc speaks its own dialect. A model that renames a function and forgets the call sends the same text again, unless somebody points at the line.
+    for f, l, n, line in re.findall(r'([\w./]+)\((\d+)\): error: identifier "(\w+)" is undefined\n\s*(\S[^\n]*)', err): out.append(f'Line {l} of {f} still uses `{n}`, which does not exist: `{line.strip()}`. Add one more edit block that changes this line, and keep your other blocks.')
     if 'unused parameter' in err or 'unused variable' in err: out.append('Remove the unused name (or leave the parameter without a name).')
     return list(dict.fromkeys(out))
 def python(err):

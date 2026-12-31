@@ -2,7 +2,7 @@
 
 VIOUR optimises a program when it has an *adapter* for it: a JSON file in `viour/adapters/` or, for your own ones, in `config/adapters/`. For any other folder it reports what it finds there (languages, interfaces, build systems, programs without source) and changes nothing.
 
-Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is. `blender-cycles` is different: Blender is used as a finished program, and the scenes are ours (`examples/blender`).
+Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is. `cuda-blur` (CUDA) is our own example, in `examples/cuda`. `blender-cycles` is different: Blender is used as a finished program, and the scenes are ours (`examples/blender`).
 
 ## An adapter
 
@@ -43,6 +43,22 @@ Verdicts: ACCEPTED, REJECTED, INCONCLUSIVE, FAILED TO BUILD, FAILED TO EXECUTE, 
 A path tracer makes noise, so the limit was measured (480×270, 32 samples, three scenes): the same scene and seed on processor, CUDA and OptiX differ by 59 dB or more; 29 instead of 32 samples already give 31 dB or less. The limit is 50 dB. Two runs on the processor can differ in two pixels by one step; the judge accepts that when both pass for each other under the same limits.
 
 First verdict, 2026-12-30, on an i7-11800H with an RTX 3050 Ti Laptop: OptiX instead of the processor ACCEPTED, time ×0.53 (95 % 0.52 to 0.54) in the known scene, ×0.83 and ×0.81 in the two hidden ones, ×0.67 in the random ones. The time contains the start of Blender and the building of the scene, about the same for all, so longer renders should gain more; that was not measured. No other setting brought a clear gain on top.
+
+## CUDA
+
+`./viour.sh optimize examples/cuda --patches` lets a worker change CUDA code. The example is a box blur of 16-bit pictures, written the plain way on purpose; it computes with whole numbers, so the judge asks for the same bytes. It needs `nvcc`: from `PATH`, `CUDA_HOME`, the usual folders, or `nvcc` in `config/local.json`. The compiler is readable in the build sandbox, not writable.
+
+Results of 2026-12-31 on an RTX 3050 Ti Laptop, whole program including its start:
+
+| Version | Time | Verdict |
+|---|---|---|
+| best setting alone (blocks of 64x8 threads) | about ×0.98 | INCONCLUSIVE |
+| no clamping inside the picture (code by Dory 4B on a PS4, first try), blocks 32 wide | ×0.63 (0.62 to 0.63) | ACCEPTED |
+| rows and columns separately, blocks 32 wide (code by Claude) | ×0.31 (0.31 to 0.32) | ACCEPTED |
+
+- The ideas and their wording are Claude's. Dory wrote two of three correctly at the first try. The largest one, with changes in three places, failed twice with three tries each: first she forgot to change the call, then, after the task was split into three blocks, her last answer had no valid edit block.
+- Her own fourth idea was built after three tries and was not part of the winner.
+- The code change alone gave about 5 % in the search; with wider blocks it gave 37 %, while wider blocks alone gave about 2 %. The search has to try settings again after a source change, and it does.
 
 ## Changes written by a language model
 

@@ -37,6 +37,23 @@ class T(unittest.TestCase):
     def test_named_changes_come_first(s):
         w = Worker(block('return a|b;'), block('return a^b;')); x = s.go(w, [{'id': 'or', 'file': 'a.c', 'change': 'Use | here.'}])
         s.assertIn('Use | here.', w.seen[0][1]['content']); s.assertEqual([l['task'] for l in x.patch_log[:2]], ['or', 'own idea'])
+    def test_one_file_name_for_several_blocks(s):
+        """The shape of Dory's right answer that was thrown away: FILE once, then all blocks."""
+        two = block('return a|b;')+'\n\n<<<<<<< OLD\nint add(int a, int b) {\n=======\nint add(int b, int a) {\n>>>>>>> NEW'
+        for t in (two, two.split('\n', 1)[1]): s.assertEqual(engineer.apply(t, {'a.c': SRC}, ['a.c'])['a.c'], 'int add(int b, int a) {\n\treturn a|b;\n}\n')
+        x = s.go(Worker(two)); s.assertEqual(len(x.files['pretend-1']), 2); s.assertEqual({b[0] for b in x.files['pretend-1']}, {'a.c'})
+        with s.assertRaisesRegex(engineer.Bad, 'no FILE line'): engineer.apply(two.split('\n', 1)[1], {'a.c': SRC, 'b.c': SRC}, ['a.c', 'b.c'])
+        with s.assertRaisesRegex(engineer.Bad, '2 edit blocks, but only 1'): engineer.apply(two.replace('\n>>>>>>> NEW', '', 1) if two.count('>>>>>>> NEW') == 1 else two.rsplit('\n>>>>>>> NEW', 1)[0], {'a.c': SRC}, ['a.c'])
+    def test_the_end_marker_in_the_middle(s):
+        """Dory's third CUDA block, three times in a row. A block without any new part stays unreadable."""
+        odd = block('return a|b;').replace('=======', '>>>>>>> NEW'); s.assertEqual(engineer.apply(odd, {'a.c': SRC}, ['a.c'])['a.c'], SRC.replace('a+b', 'a|b'))
+        first = '<<<<<<< OLD\nint add(int a, int b) {\n=======\nint add(int b, int a) {\n>>>>>>> NEW\n'
+        for t in ('FILE: a.c\n'+first+odd, odd+'\n'+first): s.assertEqual(engineer.apply(t, {'a.c': SRC}, ['a.c'])['a.c'], 'int add(int b, int a) {\n\treturn a|b;\n}\n')
+        cut = 'FILE: a.c\n<<<<<<< OLD\n\treturn a+b;\n>>>>>>> NEW\n'
+        for t in (cut, cut+first, first+cut):
+            with s.assertRaisesRegex(engineer.Bad, 'can be read'): engineer.apply(t, {'a.c': SRC}, ['a.c'])
+    def test_shader_hints(s):
+        s.assertIn('no pointers', hints.explain("ERROR: matmul.comp:18: '' :  syntax error, unexpected STAR, expecting COMMA or SEMICOLON")); s.assertIn('InA is the name of a buffer block', hints.explain("ERROR: matmul.comp:18: 'InA' : cannot be used (maybe an instance name is needed) "))
     def test_not_found_shows_the_real_lines(s):
         w = Worker(block('return a|b;').replace('return a+b;', 'return a + b;'), block('return a|b;')); s.go(w); s.assertIn('copy them exactly:\n\treturn a+b;', w.seen[1][-1]['content'])
     def test_hint_writes_the_line(s):

@@ -1,0 +1,16 @@
+#version 460
+#extension GL_EXT_shader_explicit_arithmetic_types_int8 : require
+// VIOUR example: product of two N x N matrices of bytes, C = C + A * B with 32-bit whole numbers. One thread per result, like in school, and about as fast.
+// One workgroup makes one tile of 16 x 16 results: rows gl_WorkGroupID.y * 16 and following, columns gl_WorkGroupID.x * 16 and following. N is a multiple of 32.
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(std430, binding = 0) readonly buffer InA { uint8_t a[]; };
+layout(std430, binding = 1) readonly buffer InB { uint8_t b[]; };
+layout(std430, binding = 2) buffer Out { uint c[]; };
+layout(push_constant) uniform Size { int n; };
+
+void main() {
+    int col = int(gl_GlobalInvocationID.x), row = int(gl_GlobalInvocationID.y);
+    uint sum = 0u;
+    for (int k = 0; k < n; k++) sum += uint(a[row * n + k]) * uint(b[k * n + col]);
+    c[row * n + col] += sum;
+}

@@ -2,7 +2,7 @@
 
 VIOUR optimises a program when it has an *adapter* for it: a JSON file in `viour/adapters/` or, for your own ones, in `config/adapters/`. For any other folder it reports what it finds there (languages, interfaces, build systems, programs without source) and changes nothing.
 
-Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is. `cuda-blur` and `vulkan-blur` are our own examples, in `examples`. `blender-cycles` is different: Blender is used as a finished program, and the scenes are ours (`examples/blender`).
+Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is. `cuda-blur`, `vulkan-blur` and `tensor-matmul` are our own examples, in `examples`. `blender-cycles` is different: Blender is used as a finished program, and the scenes are ours (`examples/blender`).
 
 ## An adapter
 
@@ -55,8 +55,10 @@ Results of 2026-12-31 on an RTX 3050 Ti Laptop, whole program including its star
 | best setting alone (blocks of 64x8 threads) | about ×0.98 | INCONCLUSIVE |
 | no clamping inside the picture (code by Dory 4B on a PS4, first try), blocks 32 wide | ×0.63 (0.62 to 0.63) | ACCEPTED |
 | rows and columns separately, blocks 32 wide (code by Claude) | ×0.31 (0.31 to 0.32) | ACCEPTED |
+| the same idea, blocks 16 wide (code by Dory, first try of the fourth run) | ×0.32 (0.32 to 0.33) | ACCEPTED |
 
-- The ideas and their wording are Claude's. Dory wrote two of three correctly at the first try. The largest one, with changes in three places, failed twice with three tries each: first she forgot to change the call, then, after the task was split into three blocks, her last answer had no valid edit block.
+- The ideas and their wording are Claude's, the code is Dory's. The two small changes were right at the first try.
+- The large one, with changes in three places, failed in three runs before it was accepted. In the third run the saved answers show why: the code looked complete, but the end marker stood where the separator belongs, and VIOUR could not read that block. The first two runs kept no answers, so their cause is not known; the messages fit the parser faults described under "Tensor units".
 - Her own fourth idea was built after three tries and was not part of the winner.
 - The code change alone gave about 5 % in the search; with wider blocks it gave 37 %, while wider blocks alone gave about 2 %. The search has to try settings again after a source change, and it does.
 
@@ -75,6 +77,23 @@ Results of 2026-12-31 on the same chip, whole program:
 **The first run missed this.** The search tried the shader change once on small workgroups, saw nothing and dropped it. It only looked at dropped changes again after a gain of more than 20 %, and wider workgroups gave 17 %. Now source changes are tried again on every better base. The second run, from the beginning, found the pair without help. `tests/test_search.py` has the case.
 
 Earlier runs with source changes may have missed pairs in the same way. They were not repeated.
+
+## Tensor units
+
+`examples/tensor` multiplies two N x N matrices of bytes, with sums of 32 bits. It uses whole numbers, so the judge asks for the same bytes. Workers may change `matmul.comp` only; the tensor units are reached through `GL_KHR_cooperative_matrix`, and the chip must offer 16x32 times 32x16 matrices of `uint8_t` with `uint` sums.
+
+Results of 2026-12-31 on an RTX 3050 Ti Laptop, whole program:
+
+| Version | Time | Verdict |
+|---|---|---|
+| tensor units, finished lines (put in place by Dory, first try) | ×0.24 and ×0.25 in two runs | ACCEPTED |
+| tensor units, from the rules only (Dory) | - | failed, 4 rounds of 3 tries |
+| ordinary shader done well, with packed dot products (Claude, not in the repository) | about ×0.41 | timed by hand, not judged |
+
+- The simple shader is slow on purpose. Against the well-made ordinary shader the tensor units are about twice as fast, not four times.
+- With finished lines Dory only had to copy five blocks correctly. From the rules she wrote pointers, which GLSL does not have; with a hint about that she used the names of the buffer blocks, then loaded the matrices outside of the loop. She cannot write this kind of code from a description.
+
+**VIOUR blamed her for its own fault.** She wrote the file name once and then five blocks. Only the first was used, the other four were dropped without a word, and she was told that her result was wrong. Now a block without a file name belongs to the file named before it, an end marker in place of the separator is understood, blocks that cannot be read are reported, and failed answers are kept in `result.json`. `tests/test_engineer.py` has both of her answers.
 
 ## Changes written by a language model
 

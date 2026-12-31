@@ -13,6 +13,8 @@ def cpp(err):
         m = re.search(r'\|\s*(.+?[^=!<>])=\s*([^=].*);', tail); out.append('The right side is an address, not a number.'+(f' Write this line exactly so: {m[1].strip()} = *( {m[2].strip()} );' if m else ' To read the number at that address write *( ... ) around the whole address.'))
     # nvcc speaks its own dialect. A model that renames a function and forgets the call sends the same text again, unless somebody points at the line.
     for f, l, n, line in re.findall(r'([\w./]+)\((\d+)\): error: identifier "(\w+)" is undefined\n\s*(\S[^\n]*)', err): out.append(f'Line {l} of {f} still uses `{n}`, which does not exist: `{line.strip()}`. Add one more edit block that changes this line, and keep your other blocks.')
+    if re.search(r"\.comp:\d+: '[^']*' :\s+syntax error, unexpected STAR", err): out.append('GLSL has no pointers and no casts with a star. Remove every line and argument with `*` pointers, and write the name of the array itself.')
+    for n in dict.fromkeys(re.findall(r"'(\w+)' : cannot be used \(maybe an instance name is needed\)", err)): out.append(f'{n} is the name of a buffer block, not of an array. Write the name of the array inside its braces.')
     if 'unused parameter' in err or 'unused variable' in err: out.append('Remove the unused name (or leave the parameter without a name).')
     return list(dict.fromkeys(out))
 def python(err):

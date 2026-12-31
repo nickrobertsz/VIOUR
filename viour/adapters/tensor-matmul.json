@@ -1,0 +1,132 @@
+{
+ "id": "tensor-matmul",
+ "name": "Matrix product (tensor unit example of VIOUR)",
+ "language": "GLSL and C++",
+ "source_url": "examples/tensor in this repository",
+ "license": "MIT",
+ "kind": "GPU compute shader",
+ "match": {
+  "files": [
+   "matmul.comp",
+   "main.cpp"
+  ],
+  "contains": {
+   "matmul.comp": "VIOUR example: product of two N x N"
+  }
+ },
+ "sources": [
+  "matmul.comp"
+ ],
+ "ideas": [
+  {
+   "id": "tensor units, from the rules",
+   "file": "matmul.comp",
+   "change": "Use the tensor units of the graphics chip (GL_KHR_cooperative_matrix). One workgroup of 32 threads (local_size_x = 32, no local_size_y) then makes one whole tile of 16 x 16 results together. Write the new lines yourself from these rules.\n- Two more extensions are needed, before the layout line: GL_KHR_cooperative_matrix and GL_KHR_memory_scope_semantics.\n- The first row and column of the tile come from gl_WorkGroupID, times 16. gl_GlobalInvocationID is not used any more.\n- A matrix type is `coopmat<TYPE, gl_ScopeSubgroup, ROWS, COLUMNS, USE>`. The chip can multiply a 16 x 32 matrix of uint8_t (gl_MatrixUseA) by a 32 x 16 matrix of uint8_t (gl_MatrixUseB) and add a 16 x 16 matrix of uint (gl_MatrixUseAccumulator).\n- `coopMatLoad(m, buffer, first, stride, gl_CooperativeMatrixLayoutRowMajor);` fills the matrix m, which was declared before. first is the index of its first number in the buffer, stride is the distance between two rows, here n. coopMatStore has the same arguments and writes m to the buffer.\n- `coopMatMulAdd(x, y, t)` returns x * y + t.\n- Load the tile of c once before the loop, go through k in steps of 32, and store the tile once after the loop."
+  },
+  {
+   "id": "tensor units, finished lines",
+   "file": "matmul.comp",
+   "change": "Use the tensor units of the graphics chip. This needs exactly FIVE edit blocks, in this order. The OLD part of each block is one line of the file.\n\nBlock 1. OLD: `layout(local_size_x = 16, local_size_y = 16) in;` NEW, three lines:\n#extension GL_KHR_cooperative_matrix : require\n#extension GL_KHR_memory_scope_semantics : require\nlayout(local_size_x = 32) in;\n\nBlock 2. OLD: `    int col = int(gl_GlobalInvocationID.x), row = int(gl_GlobalInvocationID.y);` NEW:\n    int col = int(gl_WorkGroupID.x) * 16, row = int(gl_WorkGroupID.y) * 16;\n\nBlock 3. OLD: `    uint sum = 0u;` NEW, two lines:\n    coopmat<uint, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator> t;\n    coopMatLoad(t, c, row * n + col, n, gl_CooperativeMatrixLayoutRowMajor);\n\nBlock 4. OLD: `    for (int k = 0; k < n; k++) sum += uint(a[row * n + k]) * uint(b[k * n + col]);` NEW, five lines:\n    for (int k = 0; k < n; k += 32) {\n        coopmat<uint8_t, gl_ScopeSubgroup, 16, 32, gl_MatrixUseA> x; coopMatLoad(x, a, row * n + k, n, gl_CooperativeMatrixLayoutRowMajor);\n        coopmat<uint8_t, gl_ScopeSubgroup, 32, 16, gl_MatrixUseB> y; coopMatLoad(y, b, k * n + col, n, gl_CooperativeMatrixLayoutRowMajor);\n        t = coopMatMulAdd(x, y, t);\n    }\n\nBlock 5. OLD: `    c[row * n + col] += sum;` NEW:\n    coopMatStore(t, c, row * n + col, n, gl_CooperativeMatrixLayoutRowMajor);"
+  }
+ ],
+ "build": [
+  [
+   "$glslang",
+   "-V",
+   "--quiet",
+   "--target-env",
+   "vulkan1.3",
+   "matmul.comp",
+   "-o",
+   "matmul.spv"
+  ],
+  [
+   "g++",
+   "-std=c++17",
+   "-O2",
+   "-w",
+   "-DBATCH={BATCH}",
+   "-I$vulkan_headers",
+   "-o",
+   "app",
+   "main.cpp",
+   "$vulkan_loader"
+  ]
+ ],
+ "run": [
+  "./app",
+  "{n}",
+  "{passes}",
+  "{seed}",
+  "out.bin"
+ ],
+ "output": "out.bin",
+ "output_type": "numbers",
+ "gpu": true,
+ "accept": {
+  "exact": true
+ },
+ "cases": {
+  "tune": [
+   {
+    "n": "2048",
+    "passes": "40",
+    "seed": "1"
+   }
+  ],
+  "hidden": [
+   {
+    "n": "1024",
+    "passes": "200",
+    "seed": "2"
+   },
+   {
+    "n": "3072",
+    "passes": "12",
+    "seed": "3"
+   }
+  ]
+ },
+ "random": {
+  "vars": {
+   "n": [
+    1024,
+    2048,
+    32
+   ],
+   "p": [
+    40,
+    80,
+    1
+   ],
+   "s": [
+    10,
+    1000000,
+    1
+   ]
+  },
+  "case": {
+   "n": "<n>",
+   "passes": "<p>",
+   "seed": "<s>"
+  }
+ },
+ "default": {
+  "BATCH": "2"
+ },
+ "dims": {
+  "BATCH": {
+   "stage": "build",
+   "values": [
+    "1",
+    "2",
+    "4"
+   ],
+   "about": "passes in one submission to the graphics chip",
+   "topics": [
+    "gpu"
+   ],
+   "ordered": true
+  }
+ }
+}

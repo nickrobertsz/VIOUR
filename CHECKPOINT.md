@@ -1,6 +1,8 @@
-# Checkpoint, 2026-12-30 (Campaign 02 running)
+# Checkpoint, 2026-12-31 (Campaign 02 running)
 
 For a new session: read this, then `docs/CAMPAIGN-02.md`, `docs/REPORT-C01.md`, `docs/PROJECT-CONTEXT.md` and `docs/SUPERVISION.md`.
+
+**Done, 2026-12-31:** custom GPU code written by a worker: CUDA ×0.32, Vulkan ×0.71, tensor units ×0.24, all accepted (`docs/APPLICATIONS.md`). On the way: the five-way comparison no longer shares a baseline, source changes are tried again on every better base, and several edit blocks under one file name are all used. **Open:** a custom Proton build (only after the owner's yes: big download, long build).
 
 **Running:** tmux session `viour` with the windows supervisor, watchdog and ui. All 35 tasks are done. Start again with `./viour.sh supervise`, `./viour.sh watchdog`, `./viour.sh ui --no-browser` (never write the output of `ui` to a log: it contains the key).
 

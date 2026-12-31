@@ -2,11 +2,23 @@
 import difflib, re, time
 from . import events, hints as explain, policy
 SYS = 'You are a careful performance engineer. You make one small change to one source file so that the program runs faster and its output stays the same. You answer with edit blocks and nothing else. Each block is:\nFILE: name\n<<<<<<< OLD\nexact lines from the file\n=======\nnew lines\n>>>>>>> NEW\nThe OLD part must be copied exactly from the file and must occur in it only once. Keep it short. Do not change the size of the output, the number of samples, the precision of the result or the command line. Do not store or fake results.'
-BLOCK = re.compile(r'FILE:\s*(\S+)\s*\n<{5,}\s*OLD\n(.*?)\n={5,}\n(.*?)\n?>{5,}\s*NEW', re.S)
+ANY = r'((?:(?!^<{5,}\s*OLD).)*?)'        # any text that does not run into the next block
+BLOCK = re.compile(r'(?:FILE:\s*(\S+)\s*\n\s*)?^<{5,}\s*OLD\n'+ANY+r'\n(?:={5,}|>{5,}\s*NEW)\n'+ANY+r'\n?^>{5,}\s*NEW', re.S | re.M)        # NEW instead of ======= in the middle: Dory does it when the new part is long, and what she means is clear
 class Bad(ValueError): pass
+def blocks(text, allowed):
+    """Every edit block as (file, old, new). A block without a FILE line belongs to the file named before it: Dory writes the name once and then five blocks, like a person would.
+    For a while only the first of the five was used, and she was told that her result was wrong. It was not hers."""
+    out = []; f = allowed[0] if len(allowed) == 1 else None
+    for g, old, new in BLOCK.findall(text):
+        f = g or f
+        if not f: raise Bad('The first edit block has no FILE line, so it is not clear which file it changes.')
+        out.append((f, old, new))
+    n = len(re.findall(r'^<{5,}\s*OLD', text, re.M))
+    if n > len(out): raise Bad(f'The answer has {n} edit blocks, but only {len(out)} can be read. Each needs all of its lines: <<<<<<< OLD, the old lines, =======, the new lines, >>>>>>> NEW.')
+    return out
 def apply(text, files, allowed):
     """Edit blocks -> {file: new text}; raises Bad with a sentence that helps the worker."""
-    bl = BLOCK.findall(text)
+    bl = blocks(text, allowed)
     if not bl: raise Bad('There is no edit block in the answer.')
     return edit(bl, files, allowed)
 def edit(bl, files, allowed):
@@ -57,12 +69,12 @@ def patches(s, share=.4, most=4, tries=3):
             except OSError as e: log['state'] = 'worker failed'; log['why'] = repr(e)[:200]; events.emit('worker.error', worker=s.worker.name, card='patch', why=log['why']); return
             log['tries'] += 1; log['seconds'] = round(log['seconds']+a['total_s'], 1); log['written'] += a['usage'].get('completion_tokens', 0)
             try:
-                fl = apply(a['text'], src, s.app['sources']); n = f'{s.worker.name}-{i+1}'; s.files[n] = BLOCK.findall(a['text']); d, why = s.h.build({'dims': dict(s.base['dims']), 'files': fl})
+                fl = apply(a['text'], src, s.app['sources']); n = f'{s.worker.name}-{i+1}'; s.files[n] = blocks(a['text'], s.app['sources']); d, why = s.h.build({'dims': dict(s.base['dims']), 'files': fl})
                 if not d: del s.files[n]; raise Bad('It does not build:\n'+explain.explain(why[:1500]))
                 if same_program(s.h, d, s.h.build({'dims': dict(s.base['dims'])})[0]): del s.files[n]; raise Bad('The compiler makes exactly the same program from it, so nothing can be faster. Change what the program does: less work in the inner loop, data that stays in the cache, or a better division of the work among the threads.')
                 ms, bad = s.h.measure({'dims': dict(s.base['dims']), 'files': fl})        # a build says nothing about being right: one run, and the worker hears what went wrong
                 if ms is None: del s.files[n]; raise Bad('It builds, but '+('the result of the program is wrong now. Something is computed or stored differently: check every index and every step of a pointer.' if bad['verdict'] == 'REJECTED' else f"the program then fails: {bad['why'][-400:]}\nCheck every index and every step of a pointer: is something moved forward twice, or written outside of its array?"))
-                log.update(state='built', name=n, diff=[list(b) for b in BLOCK.findall(a['text'])]); s.why[(('PATCH', n),)] = (s.worker.name, a['text'][:600]); done.append(f'- {a["text"][:500]}'); break
-            except Bad as e: log['why'] = str(e)[:600]; msgs = msgs[:2]+[{'role': 'assistant', 'content': a['text'][:3000] or '(nothing)'}, {'role': 'user', 'content': f'{e}\nAnswer with corrected edit blocks only.'}]
+                log.update(state='built', name=n, diff=[list(b) for b in blocks(a['text'], s.app['sources'])]); s.why[(('PATCH', n),)] = (s.worker.name, a['text'][:600]); done.append(f'- {a["text"][:500]}'); break
+            except Bad as e: log['why'] = str(e)[:600]; log.setdefault('failed', []).append({'answer': a['text'][:8000], 'why': log['why']}); msgs = msgs[:2]+[{'role': 'assistant', 'content': a['text'][:3000] or '(nothing)'}, {'role': 'user', 'content': f'{e}\nAnswer with corrected edit blocks only. They are applied to the original file, not to your last answer: repeat the blocks that were right.'}]
         else: done.append(f"- (failed: {log.get('why', '')[:150]})")
         s.on({'patch': log.get('name', 'none'), 'state': log['state'], 'tries': log['tries']})

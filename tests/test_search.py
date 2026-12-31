@@ -29,4 +29,15 @@ class T(unittest.TestCase):
     def test_a_suggestion_does_not_reshuffle_the_others(s):
         order = lambda **k: [optimize.name(c) for c in optimize.Search('/nowhere', A, F, 60, seed=117, **k).pool()[1]]; a, b, c = order(facts_first=False), order(facts_first=True), order(facts_first=True, plain=True)
         s.assertLess(len(c), len(a)); s.assertEqual([x for x in a if x in b], b); s.assertEqual([x for x in b if x in c], c); s.assertNotEqual(a, [optimize.name(x) for x in optimize.Search('/nowhere', A, F, 60, seed=217, facts_first=False).pool()[1]])
+    def test_a_source_change_gets_a_second_chance(s):
+        """Numbers of the real shader: worth nothing on small workgroups, 15 % on wide ones; wide workgroups alone gain 17 %."""
+        V = next(a for a in apps.adapters() if a['id'] == 'vulkan-blur')
+        class Shader(Fake):
+            def measure(s, c): s.runs += 1; wide = int(c['dims']['GX']) >= 32; return (812 if not wide else 565 if c.get('patch') else 675)*s.r.gauss(1, .004), None
+        optimize.Harness = Shader
+        try:
+            for seed in range(4):
+                x = optimize.Search('/nowhere', V, F, 60, seed=seed, facts_first=False); x.save = lambda: None; x.record = lambda r, b: None; x.files = {'dory-1': []}; x.cand = lambda ch: {'dims': {**x.base['dims'], **dict(y for y in ch if y[0] != 'PATCH')}, 'patch': any(y[0] == 'PATCH' for y in ch)}
+                r = x.run(); s.assertIn('PATCH=dory-1', r['best_name']); s.assertGreaterEqual(int(dict(map(tuple, r['best']))['GX']), 32)
+        finally: optimize.Harness = Fake
 unittest.main()

@@ -1,0 +1,185 @@
+{
+ "id": "vulkan-blur",
+ "name": "Box blur (Vulkan example of VIOUR)",
+ "language": "GLSL and C++",
+ "source_url": "examples/vulkan in this repository",
+ "license": "MIT",
+ "kind": "GPU compute shader",
+ "match": {
+  "files": [
+   "blur.comp",
+   "main.cpp"
+  ],
+  "contains": {
+   "blur.comp": "VIOUR example: box blur"
+  }
+ },
+ "sources": [
+  "blur.comp"
+ ],
+ "ideas": [
+  {
+   "id": "no clamping inside",
+   "file": "blur.comp",
+   "change": "Pixels whose whole window lies inside the picture need no min and max. Before the existing loops write `bool inside = x >= r && y >= r && x + r < w && y + r < h;`. If inside is true, use two plain loops over dy and dx with `sum += a[(y + dy) * w + (x + dx)];`. Otherwise use the existing loops."
+  },
+  {
+   "id": "row address once",
+   "file": "blur.comp",
+   "change": "Compute the start of the row only once for each dy. Directly inside the loop over dy, before the loop over dx, write `int row = min(max(y + dy, 0), h - 1) * w;`. In the loop over dx add `a[row + min(max(x + dx, 0), w - 1)]` to sum and remove sx and sy. The loop over dy needs braces."
+  }
+ ],
+ "build": [
+  [
+   "$glslang",
+   "-V",
+   "--quiet",
+   "-DGX={GX}",
+   "-DGY={GY}",
+   "{SPV}",
+   "blur.comp",
+   "-o",
+   "blur.spv"
+  ],
+  [
+   "g++",
+   "-std=c++17",
+   "-O2",
+   "-w",
+   "-DGX={GX}",
+   "-DGY={GY}",
+   "-I$vulkan_headers",
+   "-o",
+   "app",
+   "main.cpp",
+   "$vulkan_loader"
+  ]
+ ],
+ "run": [
+  "./app",
+  "{w}",
+  "{h}",
+  "{r}",
+  "{passes}",
+  "{seed}",
+  "out.bin"
+ ],
+ "output": "out.bin",
+ "output_type": "numbers",
+ "gpu": true,
+ "accept": {
+  "exact": true
+ },
+ "cases": {
+  "tune": [
+   {
+    "w": "1920",
+    "h": "1080",
+    "r": "10",
+    "passes": "200",
+    "seed": "1"
+   }
+  ],
+  "hidden": [
+   {
+    "w": "1283",
+    "h": "1281",
+    "r": "20",
+    "passes": "80",
+    "seed": "2"
+   },
+   {
+    "w": "2560",
+    "h": "1440",
+    "r": "5",
+    "passes": "300",
+    "seed": "3"
+   }
+  ]
+ },
+ "random": {
+  "vars": {
+   "w": [
+    900,
+    2600,
+    1
+   ],
+   "h": [
+    700,
+    1500,
+    1
+   ],
+   "r": [
+    6,
+    16,
+    1
+   ],
+   "p": [
+    120,
+    200,
+    1
+   ],
+   "s": [
+    10,
+    1000000,
+    1
+   ]
+  },
+  "case": {
+   "w": "<w>",
+   "h": "<h>",
+   "r": "<r>",
+   "passes": "<p>",
+   "seed": "<s>"
+  }
+ },
+ "default": {
+  "GX": "8",
+  "GY": "8",
+  "SPV": ""
+ },
+ "dims": {
+  "GX": {
+   "stage": "build",
+   "values": [
+    "8",
+    "16",
+    "32",
+    "64",
+    "128"
+   ],
+   "about": "width of a workgroup",
+   "topics": [
+    "gpu",
+    "workgroup"
+   ],
+   "ordered": true
+  },
+  "GY": {
+   "stage": "build",
+   "values": [
+    "1",
+    "2",
+    "4",
+    "8"
+   ],
+   "about": "height of a workgroup; width times height may be at most 1024 on most chips",
+   "topics": [
+    "gpu",
+    "workgroup"
+   ],
+   "ordered": true
+  },
+  "SPV": {
+   "stage": "build",
+   "values": [
+    "",
+    "--target-env vulkan1.1"
+   ],
+   "about": "version of the shader code that the compiler writes",
+   "topics": [
+    "compiler"
+   ]
+  }
+ }
+}

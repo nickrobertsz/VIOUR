@@ -1,0 +1,26 @@
+#version 450
+// VIOUR example: box blur as a Vulkan compute shader, the twin of examples/cuda. Every pixel reads its whole window, on purpose and without shame.
+// Whole numbers only: a right shader writes the same bytes whatever its order of work is.
+#ifndef GX
+#define GX 8
+#endif
+#ifndef GY
+#define GY 8
+#endif
+layout(local_size_x = GX, local_size_y = GY) in;
+layout(std430, binding = 0) readonly buffer In { uint a[]; };
+layout(std430, binding = 1) writeonly buffer Out { uint b[]; };
+layout(push_constant) uniform Size { int w, h, r; };
+
+// Outside the picture the nearest pixel of the edge counts.
+void main() {
+    int x = int(gl_GlobalInvocationID.x), y = int(gl_GlobalInvocationID.y);
+    if (x >= w || y >= h) return;
+    uint sum = 0u;
+    for (int dy = -r; dy <= r; dy++)
+        for (int dx = -r; dx <= r; dx++) {
+            int sx = min(max(x + dx, 0), w - 1), sy = min(max(y + dy, 0), h - 1);
+            sum += a[sy * w + sx];
+        }
+    b[y * w + x] = sum / uint((2 * r + 1) * (2 * r + 1));
+}

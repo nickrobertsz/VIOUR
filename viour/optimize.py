@@ -119,7 +119,8 @@ class Search:
             seen.add(name(c))
             if name(new) not in s.samples and s.time_of(new) is None: continue        # after an interruption the old runs count
             if med(new) < .93*med(best) and s.promising(best, new, 1) and med(new) < .95*med(best):
-                if med(new) < .8*med(best): todo += done       # another program now: what had no effect before may have one
+                # Another program now: what had no effect before may have one. Source changes always come back, they are few and were expensive: a shader change worth 15 % looked worthless on small workgroups, was thrown away, and nobody asked again.
+                again = done if med(new) < .8*med(best) else [x for x in done if x[0][0] == 'PATCH']; todo = [x for x in again if x[0][0] == 'PATCH']+todo+[x for x in again if x[0][0] != 'PATCH']
                 best = new; done = []; s.on({'better': name(best), 'ms': round(med(best), 2)})
             else: done.append(c)
         s.untested = [n for n in names if n not in seen]; s.climbed = name(best); return best, done

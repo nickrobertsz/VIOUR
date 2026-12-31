@@ -2,7 +2,7 @@
 
 VIOUR optimises a program when it has an *adapter* for it: a JSON file in `viour/adapters/` or, for your own ones, in `config/adapters/`. For any other folder it reports what it finds there (languages, interfaces, build systems, programs without source) and changes nothing.
 
-Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is. `cuda-blur` (CUDA) is our own example, in `examples/cuda`. `blender-cycles` is different: Blender is used as a finished program, and the scenes are ours (`examples/blender`).
+Included: `c-ray` (processor, C), `vk-mandelbrot` (Vulkan compute, C++), `blislab-1core` and `blislab` (matrix multiplication, C). Their source is not part of this repository; `source_url` in the adapter says where it is. `cuda-blur` and `vulkan-blur` are our own examples, in `examples`. `blender-cycles` is different: Blender is used as a finished program, and the scenes are ours (`examples/blender`).
 
 ## An adapter
 
@@ -59,6 +59,22 @@ Results of 2026-12-31 on an RTX 3050 Ti Laptop, whole program including its star
 - The ideas and their wording are Claude's. Dory wrote two of three correctly at the first try. The largest one, with changes in three places, failed twice with three tries each: first she forgot to change the call, then, after the task was split into three blocks, her last answer had no valid edit block.
 - Her own fourth idea was built after three tries and was not part of the winner.
 - The code change alone gave about 5 % in the search; with wider blocks it gave 37 %, while wider blocks alone gave about 2 %. The search has to try settings again after a source change, and it does.
+
+## Vulkan
+
+`examples/vulkan` is the same blur as a Vulkan compute shader; it writes the same bytes as the CUDA version. Workers may change the shader only. `vk-mandelbrot` is a poor test for shader code: the graphics chip works for about 29 of its 460 ms, most of the rest is writing the PNG file.
+
+Results of 2026-12-31 on the same chip, whole program:
+
+| Version | Time | Verdict |
+|---|---|---|
+| no clamping inside the picture (code by Dory, first try) on its own | no gain | INCONCLUSIVE |
+| workgroups 64 wide on their own | ×0.83, but no clear gain in the random cases | INCONCLUSIVE |
+| both, workgroups of 128x1 | ×0.71 (0.70 to 0.73) | ACCEPTED |
+
+**The first run missed this.** The search tried the shader change once on small workgroups, saw nothing and dropped it. It only looked at dropped changes again after a gain of more than 20 %, and wider workgroups gave 17 %. Now source changes are tried again on every better base. The second run, from the beginning, found the pair without help. `tests/test_search.py` has the case.
+
+Earlier runs with source changes may have missed pairs in the same way. They were not repeated.
 
 ## Changes written by a language model
 

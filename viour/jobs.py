@@ -88,8 +88,9 @@ def fiveway(spec, on, box, i):
             if (k, r) in have: continue
             shutil.rmtree(h.builds, ignore_errors=True); h.builds.mkdir()     # every way pays for its own builds
             on({'step': f'{k}, round {r+1} of {n}: {WAYS[k]}'}); s = optimize.Search(folder, a, f, T, led, prof if k in 'CE' else None, R if k in 'DE' else (), None, False, seed=100*r+17, on=on, label=f'five-way {k}{r}', facts_first=k in 'FNCE', plain=k == 'N', refine=k != 'S', spent=done['ref_seconds'] if k in 'DE' else 0, tag=f'{i}-{k}{r}'); box[:] = [s]; x = s.run(); done['runs'].append({'way': k, 'round': r, 'verdict': x['judgement']['verdict'], 'best': x['best'], 'best_name': x['best_name'], 'progress': x['progress'], 'base_ms': x['base_ms'], 'tested': len(x['tested']), 'used_s': x['used_s'], 'judge_s': x['judge_s'], 'folder': x['folder']}); file.write_text(json.dumps(done)); on({'way': k, 'round': r, 'verdict': x['judgement']['verdict'], 'best': x['best_name']})
+        # The original gets its own runs in every round. It once shared one set among all rounds, had a slow morning, and two ways that had found nothing were declared faster than themselves.
         # the winners of all ways against each other and against the original, in one interleaved run: times of different moments are not compared
-        on({'step': 'all winners side by side'}); cand = {'A': {'dims': dict(h.default)}, **{f"{x['way']}{x['round']}": {'dims': {**h.default, **dict(x['best'])}} if x['verdict'] == 'ACCEPTED' else {'dims': dict(h.default)} for x in done['runs']}}; t = {k: [] for k in cand}; wrong = {}
+        on({'step': 'all winners side by side'}); cand = {**{f'A{r}': {'dims': dict(h.default)} for r in range(n)}, **{f"{x['way']}{x['round']}": {'dims': {**h.default, **dict(x['best'])}} if x['verdict'] == 'ACCEPTED' else {'dims': dict(h.default)} for x in done['runs']}}; t = {k: [] for k in cand}; wrong = {}
         for _ in range(spec.get('finals', 9)):
             for k in o.sample(sorted(cand), len(cand)):
                 v = h.once(cand[k]); good = 'ms' in v and h.check(v, h.ref_of('tune', 0))['ok']; t[k].append(v['ms'] if good else None)
@@ -97,11 +98,11 @@ def fiveway(spec, on, box, i):
     # The unit is the search, not the run: runs of one winner say nothing about what another search would have found. So whole rounds are drawn first, then the moments inside them.
     def against(x, y):
         """Ratios y/x for each round, both measured at the same moment."""
-        B = [[(p, q_) for p, q_ in zip(t.get(x if x == 'A' else f'{x}{r}', []), t.get(f'{y}{r}', [])) if p and q_] for r in range(n)]; B = [g for g in B if g]
+        B = [[(p, q_) for p, q_ in zip(t.get(f'{x}{r}', []), t.get(f'{y}{r}', [])) if p and q_] for r in range(n)]; B = [g for g in B if g]
         if len(B) < 3: return {'verdict': 'inconclusive', 'why': 'fewer than 3 rounds with right results', 'rounds': len(B)}
         e, lo, hi = block_interval(B); m = [statistics.median([b/a_ for a_, b in g]) for g in B]; v = 'faster' if hi < .99 and all(z < 1 for z in m) else 'slower' if lo > 1.01 and all(z > 1 for z in m) else 'inconclusive'
         return {'ratio': round(e, 4), 'low': round(lo, 4), 'high': round(hi, 4), 'verdict': v, 'rounds': len(B), 'each_round': [round(z, 4) for z in m]}
-    ways = {k: {'about': WAYS[k], **against('A', k), 'runs': [x for x in done['runs'] if x['way'] == k]} for k in K}; pair = {f'{y} against {x}': against(x, y) for x, y in (('S', 'B'), ('B', 'F'), ('F', 'N'), ('F', 'C'), ('N', 'C'), ('B', 'C'), ('B', 'D'), ('C', 'E'), ('D', 'E')) if x in K and y in K}; am = [x for x in t['A'] if x]
+    ways = {k: {'about': WAYS[k], 'accepted': sum(x['verdict'] == 'ACCEPTED' for x in done['runs'] if x['way'] == k), **against('A', k), 'runs': [x for x in done['runs'] if x['way'] == k]} for k in K}; pair = {f'{y} against {x}': against(x, y) for x, y in (('S', 'B'), ('B', 'F'), ('F', 'N'), ('F', 'C'), ('N', 'C'), ('B', 'C'), ('B', 'D'), ('C', 'E'), ('D', 'E')) if x in K and y in K}; am = [x for r in range(n) for x in t[f'A{r}'] if x]
     res = {'app': a['id'], 'budget_s': T, 'rounds': n, 'A': {'about': WAYS['A'], 'median_ms': round(statistics.median(am), 2) if am else None}, 'ways': ways, 'comparisons': pair, 'wrong_in_finals': wrong, 'references': R, 'reference_seconds': done['ref_seconds'], 'profile_seconds': prof and prof['seconds'], 'contaminated': q['contaminated'], 'at': time.time()}
     d = paths.STATE/'results'/a['id']; d.mkdir(parents=True, exist_ok=True); (d/f'{i}.fiveway.json').write_text(json.dumps(res, indent=1)); return res
 KINDS = {'characterize': characterise, 'optimize': optimise, 'fiveway': fiveway, 'analyse': analyse}

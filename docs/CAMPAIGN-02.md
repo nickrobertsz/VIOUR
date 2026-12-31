@@ -76,6 +76,14 @@ The replay uses the times of the same program that led to the change. A real run
 
 B against S: ×0.93 (0.11 to 1.01), inconclusive: in four rounds both were good, in one S found next to nothing. The gain is reliability, not a faster best result. Still the same program; others have to confirm it.
 
+## Several cores: nothing found, and a false alarm
+
+Real run on 2026-12-31: `blislab`, 6,570,720 combinations, ways S, B and N, 240 s each, 5 rounds, 54 minutes. **The judge accepted none of the 15 results.** This program already uses an assembler kernel and all cores. What is left is smaller than its noise: the same program takes between about 250 and 310 ms.
+
+The final comparison still called S (×0.94) and N (×0.95) "faster". Where nothing is accepted, the original stands in for the result, so these were the original compared with itself. All rounds shared one set of nine runs of the original, and when those were slow by chance, every round agreed. Now each round has its own runs of the original. Simulated with equal programs, 7 % noise, 1,500 comparisons: wrong verdicts fell from 5.9 % to 0.4 %; a program that is 10 % faster is noticed in 97 % (before: 96 %). A short real run afterwards (2 ways, 3 rounds, nothing accepted) gave ×1.00 and ×0.99, inconclusive.
+
+The results above for `blislab-1core` do not depend on this: there the gain was a factor of about 15, and the comparisons of the ways with each other never used the shared runs.
+
 ## Changes to VIOUR
 
 - Search: every clear improvement becomes the basis for the remaining tests. In one run each with 240 s, 6 instead of 25 candidates stayed untested. After joining it takes steps around the best settings, one or two at a time.
